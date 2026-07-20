@@ -1,5 +1,6 @@
-import axios from "axios";
 import { createContext, ReactNode, useEffect, useState } from "react";
+import { favoritesApi } from "../../api/favorites";
+import type { SessionUser } from "../../types/api";
 
 export interface FavoriteItem {
   id: number;
@@ -19,8 +20,6 @@ export interface FavoriteItem {
 }
 
 export const wishlistContext = createContext<any>({});
-const sessionConfig = { withCredentials: true };
-
 function normalizeFavorite(item: any): FavoriteItem {
   return {
     id: Number(item.id ?? item.product_id),
@@ -37,20 +36,20 @@ function normalizeFavorite(item: any): FavoriteItem {
   };
 }
 
-export function WishListContextProvider({ children, userData }: { children: ReactNode; userData?: string | null }) {
+export function WishListContextProvider({ children, userData }: { children: ReactNode; userData: SessionUser | null }) {
   const [wishItems, setWishItems] = useState<FavoriteItem[]>([]);
   const [numOfWishListItems, setNumOfWishListItems] = useState(0);
   const [likedProducts, setLikedProducts] = useState<number[]>([]);
 
   async function getLoggedUserWishList() {
-    if (!localStorage.getItem("access_token")) {
+    if (!userData) {
       setWishItems([]);
       setLikedProducts([]);
       setNumOfWishListItems(0);
       return null;
     }
 
-    const response = await axios.get(`/api/v1/favorites/list`, sessionConfig);
+    const response = await favoritesApi.list();
     const payload = response.data;
     const rawItems = Array.isArray(payload)
       ? payload
@@ -63,18 +62,14 @@ export function WishListContextProvider({ children, userData }: { children: Reac
   }
 
   async function addToWishList(product_id: number) {
-    const response = await axios.post(`/api/v1/favorites/create`, {
-      product_id,
-    }, sessionConfig);
+    const response = await favoritesApi.add(product_id);
     setLikedProducts((ids) => ids.includes(product_id) ? ids : ids.concat(product_id));
     await getLoggedUserWishList();
     return response;
   }
 
   async function deleteFromWishList(product_id: number) {
-    const response = await axios.post(`/api/v1/favorites/delete`, {
-      product_id,
-    }, sessionConfig);
+    const response = await favoritesApi.remove(product_id);
     setLikedProducts((ids) => ids.filter((id) => id !== product_id));
     await getLoggedUserWishList();
     return response;

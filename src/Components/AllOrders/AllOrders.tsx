@@ -13,8 +13,7 @@ export default function AllOrders({changeHref}) {
 },[])
 async  function getOrders(){
 
-let id = localStorage.getItem("id")
-let {data} = await getUserOrders(id);
+let {data} = await getUserOrders();
 
   setOrders(data)
 

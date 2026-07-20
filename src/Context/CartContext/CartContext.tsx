@@ -1,5 +1,7 @@
-import axios from "axios";
 import { createContext, ReactNode, useEffect, useState } from "react";
+import { cartApi } from "../../api/cart";
+import { ordersApi } from "../../api/orders";
+import type { SessionUser } from "../../types/api";
 
 export interface CartItem {
   id: number;
@@ -19,8 +21,6 @@ interface CartResponse {
 }
 
 export const cartContext = createContext<any>({});
-
-const sessionConfig = { withCredentials: true };
 
 function normalizeCartItem(item: any): CartItem {
   return {
@@ -47,29 +47,26 @@ function parseCartResponse(payload: any): CartResponse {
   };
 }
 
-export function CartContextProvider({ children, userData }: { children: ReactNode; userData?: string | null }) {
+export function CartContextProvider({ children, userData }: { children: ReactNode; userData: SessionUser | null }) {
   const [url] = useState(window.location.origin);
   const [numOfCartItems, setNumOfCartItems] = useState(0);
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [cartId] = useState<number | null>(null);
 
   async function addToCart(productId: number, num = 1) {
-    const response = await axios.post(`/api/v1/carts/create`, {
-      product_id: productId,
-      quantity: num,
-    }, sessionConfig);
+    const response = await cartApi.add(productId, num);
     await getLoggedUserCart();
     return response;
   }
 
   async function getLoggedUserCart() {
-    if (!localStorage.getItem("access_token")) {
+    if (!userData) {
       setCartItems([]);
       setNumOfCartItems(0);
       return null;
     }
 
-    const response = await axios.get(`/api/v1/carts/list`, sessionConfig);
+    const response = await cartApi.list();
     const cart = parseCartResponse(response.data);
     setCartItems(cart.items);
     setNumOfCartItems(cart.total_quantity);
@@ -77,9 +74,7 @@ export function CartContextProvider({ children, userData }: { children: ReactNod
   }
 
   async function deleteItem(id: number) {
-    const response = await axios.post(`/api/v1/carts/delete`, {
-      item_id: id,
-    }, sessionConfig);
+    const response = await cartApi.remove(id);
     await getLoggedUserCart();
     return response;
   }
@@ -88,10 +83,7 @@ export function CartContextProvider({ children, userData }: { children: ReactNod
     if (num <= 0) {
       return deleteItem(id);
     }
-    const response = await axios.post(`/api/v1/carts/update`, {
-      item_id: id,
-      quantity: num,
-    }, sessionConfig);
+    const response = await cartApi.update(id, num);
     await getLoggedUserCart();
     return response;
   }
@@ -106,18 +98,22 @@ export function CartContextProvider({ children, userData }: { children: ReactNod
       quantity: item.num,
     }));
 
-    return axios.post('/api/v1/orders', {
+    if (!userData) {
+      throw new Error('Please log in before placing an order');
+    }
+
+    return ordersApi.create({
       address: {
-        name: localStorage.getItem('user_name') || 'Guest',
+        name: userData.username,
         phone: shippingAddress.phone,
         address: `${shippingAddress.details}, ${shippingAddress.city}`,
       },
       order_items: orderItems,
-    }, sessionConfig);
+    });
   }
 
   async function getUserOrders() {
-    return axios.get('/api/v1/orders', sessionConfig);
+    return ordersApi.list();
   }
 
   useEffect(() => {

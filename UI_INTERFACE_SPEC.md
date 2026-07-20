@@ -4,7 +4,7 @@
 
 本应用使用 **React Context API** 来管理全局状态和 API 交互。这种架构确保了关键数据（用户、购物车、收藏夹和商品）可以在整个组件树中访问，而无需通过层层传递属性（prop drilling）。
 
-所有 API 调用都封装在这些 Context 中，并使用 `axios` 进行处理。开发环境中的 `/api` 请求由 Vite 代理到同级目录的 `gin-3at`（默认 `http://127.0.0.1:8080`）。`gin-3at` 使用 Cookie Session，不返回前端 JWT。
+页面状态由 Context 管理，接口请求统一通过 `src/api/` 模块和共享 `apiClient` 处理。开发环境中的 `/api` 请求由 Vite 代理到同级目录的 `gin-3at`（默认 `http://127.0.0.1:8080`）。`gin-3at` 使用 Cookie Session，不返回前端 JWT。
 
 ---
 
@@ -21,7 +21,7 @@
 ### 方法
 | 方法 | 参数 | 描述 |
 | :--- | :--- | :--- |
-| `handleLogin` | `{values, saveUserData, navigate}` | 通过 `POST /api/v1/users/login` 执行用户登录。登录态由 `gin-3at` 的 Cookie Session 维护，前端仅保存用户展示信息和路由标记。 |
+| `handleLogin` | `{values, saveUserData, navigate}` | 通过统一 `authApi.login` 执行登录。登录态由 `gin-3at` 的 Cookie Session 维护，前端仅保存内存中的用户展示状态。 |
 | `handleRegister` | `{values, navigate}` | 通过 `POST /api/v1/users/register` 注册新用户。 |
 
 ---

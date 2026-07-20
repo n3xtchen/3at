@@ -1,5 +1,5 @@
-import axios from "axios";
 import { createContext, ReactNode, useState } from "react";
+import { productsApi } from "../../api/products";
 
 export const productContext = createContext<any>({});
 
@@ -56,7 +56,7 @@ export function ProductContextProvider({ children }: { children: ReactNode }) {
   });
 
   async function getCategories() {
-    axios.get(`/api/v1/category/list`).then(({data}) => {
+    productsApi.listCategories().then(({data}) => {
       const mapped = (data || []).map((c: any) => ({
         id: c.category_id,
         category_name: c.name,
@@ -70,7 +70,7 @@ export function ProductContextProvider({ children }: { children: ReactNode }) {
 
   async function getCategoryProducts(id: number){
     try {
-      let {data} = await axios.get(`/api/v1/product/list?category_id=${id}`);
+      let {data} = await productsApi.listProducts(id);
       const mapped = (data || []).map(mapProduct);
       setCategoryProducts(mapped.filter((product: Product) => product.category_id === Number(id)));
     } catch(err) {
@@ -79,14 +79,14 @@ export function ProductContextProvider({ children }: { children: ReactNode }) {
   }
 
   function getProducts() {
-    axios.get(`/api/v1/product/list`).then(({data})=>{
+    productsApi.listProducts().then(({data})=>{
       const mapped = (data || []).map(mapProduct);
       setProducts(mapped);
     }).catch(err => console.error(err));
   }
 
   function getProductDetails(id: string){
-    axios.get(`/api/v1/products/${id}`).then(({data})=>{
+    productsApi.getProduct(id).then(({data})=>{
       const product = mapProduct(data);
       product.images = [data.product_image];
       setProductInfo(product);

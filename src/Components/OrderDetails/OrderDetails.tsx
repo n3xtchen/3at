@@ -9,8 +9,7 @@ export default function OrderDetails() {
     let { index } = useParams()
    async function getOrders(){
     
-  let id = localStorage.getItem("id")
-   let {data} = await getUserOrders(id);
+   let {data} = await getUserOrders();
    setOrder(data[Number(index ?? 0)])
    }
 
