@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 
 export default function AllOrders({changeHref}) {
  
- const [orders, setOrders] = useState(null)
+ const [orders, setOrders] = useState<any[] | null>(null)
  let {getUserOrders} =  useContext(cartContext)
 
  useLayoutEffect(()=>{
@@ -13,7 +13,7 @@ export default function AllOrders({changeHref}) {
 },[])
 async  function getOrders(){
 
-let id = await localStorage.getItem("id")
+let id = localStorage.getItem("id")
 let {data} = await getUserOrders(id);
 
   setOrders(data)

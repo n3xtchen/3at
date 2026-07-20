@@ -13,9 +13,9 @@ export default function Navbar({userData , deleteUserData , hash}) {
   return <>
     <nav className="navbar fixed-top navbar-expand-lg navbar-light bg-light">
       <div className="container-fluid">
-        <a className="navbar-brand " to="/">
+        <Link className="navbar-brand " to="/">
           <img src={logo}alt="" />
-        </a>
+        </Link>
         <button className="navbar-toggler d-lg-none" type="button" data-bs-toggle="collapse" data-bs-target="#collapsibleNavId" aria-controls="collapsibleNavId"
           aria-expanded="false" aria-label="Toggle navigation">
           <span className="navbar-toggler-icon"></span>
@@ -81,7 +81,7 @@ export default function Navbar({userData , deleteUserData , hash}) {
               </li>
               }
               <li className="nav-item">
-                <Link className="nav-link text-main " onClick={deleteUserData} >Logout</Link>
+                <Link className="nav-link text-main " to="/" onClick={deleteUserData}>Logout</Link>
               </li>
               </>:<>
               {hash== "#/login" ?   <li className="nav-item">

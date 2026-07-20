@@ -14,7 +14,7 @@ export default function CartItemView(cartItem: CartItem) {
     let response = await updateItem(product.id, num)
     if (response?.data.status == 200) {
       // todo: 如何优雅地部分更新 state
-      let newProduct: CartProduct = {...product, num}
+      let newProduct: CartItem = {...product, num}
       setProduct(newProduct)
       setIsUpdated(true)
     }
