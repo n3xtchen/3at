@@ -1,16 +1,17 @@
-const { useState } = require("react");
-const { createContext } = require("react");
+import { createContext, ReactNode, useState } from "react";
 
-export let counterContext = createContext();
+export const counterContext = createContext<any>({});
 
-export function CounterContextProvider(props){
-let [counter, setcounter] = useState(0)
+export function CounterContextProvider({ children }: { children: ReactNode }) {
+  const [counter, setCounter] = useState(0);
 
-function increaseCounter(){
-    setcounter(counter++)
-}
+  function increaseCounter() {
+    setCounter((value) => value + 1);
+  }
 
-    return <counterContext.Provider value={{counter,increaseCounter}}>
-{props.children}
+  return (
+    <counterContext.Provider value={{ counter, increaseCounter }}>
+      {children}
     </counterContext.Provider>
+  );
 }

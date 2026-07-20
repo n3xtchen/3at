@@ -22,40 +22,59 @@ export default function ProductView(prod: Product) {
     img_path: "",
     ratingsAverage: 0
   })
-  const [addedProduct, setAddedProduct] = useState(null)
-  const [likedItem, setLikedItem] = useState(0)
+  const [addedProduct, setAddedProduct] = useState<number | null>(null)
+  const [likedItem, setLikedItem] = useState<number>(0)
 
   let { addToCart } = useContext(cartContext);
   let { likedProducts, addToWishList, deleteFromWishList } = useContext(wishlistContext);
 
-  async function addProductToCart(bossId, productId, num){
+  async function addProductToCart(bossId: number, productId: number, num: number){
     setAddedProduct(productId);
-    let response =  await addToCart(bossId, productId, num);
-    if (response?.status === 200) {
-      setAddedProduct(null)
-      toast.success(response.statusText)
-    } else {
-      setAddedProduct(null)
-      toast.error(response.statusText)
+    try {
+      const response = await addToCart(bossId, productId, num);
+      if (response?.status >= 200 && response.status < 300) {
+        toast.success(response.statusText || 'Added to cart');
+      } else {
+        toast.error('购物车接口暂不可用');
+      }
+    } catch (error: any) {
+      toast.error(error.response?.data?.error || error.message || '加入购物车失败');
+    } finally {
+      setAddedProduct(null);
     }
   }
 
   async function addProductToWishList(productId: number, bossId: number){
-    setLikedItem(productId)
-    let { data }  = await addToWishList(productId, bossId);
-    if(data.status == 200) {
-      toast.success(data.msg)
+    setLikedItem(productId);
+    try {
+      const response = await addToWishList(productId, bossId);
+      const data = response?.data;
+      if (data?.status === 200 || (response?.status >= 200 && response.status < 300)) {
+        toast.success(data?.msg || 'Added to wishlist');
+      } else {
+        toast.error('收藏接口暂不可用');
+      }
+    } catch (error: any) {
+      toast.error(error.response?.data?.error || error.message || '收藏失败');
+    } finally {
+      setLikedItem(0);
     }
-    setLikedItem(0)
   }
 
   async function removeProductFromWishList(productId: number, bossId: number){
-    setLikedItem(productId)
-    let {data} = await  deleteFromWishList(productId, bossId);
-    if (data?.status == 200) {
-      toast.success("product removed successfully from your wishlist")
+    setLikedItem(productId);
+    try {
+      const response = await deleteFromWishList(productId, bossId);
+      if (response?.status >= 200 && response.status < 300) {
+        toast.success('Removed from wishlist');
+      } else {
+        toast.error('收藏接口暂不可用');
+      }
+    } catch (error: any) {
+      toast.error(error.response?.data?.error || error.message || '取消收藏失败');
+    } finally {
+      setLikedItem(0);
     }
-    setLikedItem(0)
   }
 
   useEffect(() => {

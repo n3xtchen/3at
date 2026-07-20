@@ -1,0 +1,112 @@
+package handler
+
+import (
+	"net/http"
+	"strconv"
+
+	"github.com/gin-contrib/sessions"
+	"github.com/gin-gonic/gin"
+
+	"github.com/n3xtchen/gin-3at/internal/dto"
+	"github.com/n3xtchen/gin-3at/internal/service"
+)
+
+type OrderHandler struct {
+	// You can add fields here if needed, such as a service instance
+	OrderService service.OrderService
+}
+
+// NewOrderHandler creates a new OrderHandler instance.
+func NewOrderHandler(orderService service.OrderService) *OrderHandler {
+	return &OrderHandler{
+		OrderService: orderService,
+	}
+}
+
+// CreateOrder handles the creation creationof a new order.
+// @Summary Create a new order
+// @Schemes http https
+// @Description
+// @Tags orders
+// @Accept json
+// @Produce json
+// @Param order body dto.CreateOrderReq true "Order details"
+// @Success 201 {object} dto.APIResponse "Order created successfully"
+// @Failure 400 {object} dto.APIResponse "Invalid request parameters"
+// @Failure 500 {object} dto.APIResponse "Inyernal server error"
+// @Router /orders [post]
+func (order *OrderHandler) List(c *gin.Context) {
+	userID, ok := c.Get("userID")
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		return
+	}
+
+	orders, err := order.OrderService.ListOrdersByBuyerID(userID.(int))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, dto.APIResponse{Code: dto.CodeUnknownError, Message: "Failed to retrieve orders"})
+		return
+	}
+	response := make([]dto.OrderRes, 0, len(orders))
+	for _, item := range orders {
+		response = append(response, dto.ToOrderRes(item))
+	}
+	c.JSON(http.StatusOK, response)
+}
+
+func (order *OrderHandler) Detail(c *gin.Context) {
+	orderID, err := strconv.Atoi(c.Param("id"))
+	if err != nil || orderID <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid order ID"})
+		return
+	}
+
+	result, err := order.OrderService.GetOrderDetail(orderID)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Order not found"})
+		return
+	}
+	userID, _ := c.Get("userID")
+	if result.BuyerID != userID.(int) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Order not found"})
+		return
+	}
+	c.JSON(http.StatusOK, dto.ToOrderRes(result))
+}
+
+// Save handles the creation of a new order.
+func (order *OrderHandler) Save(c *gin.Context) {
+
+	// validate it, and then call the OrderDao to create the order.
+	var orderReq dto.CreateOrderReq
+	if err := c.ShouldBindJSON(&orderReq); err != nil {
+		c.JSON(http.StatusBadRequest, dto.APIResponse{Code: dto.CodeParamError, Message: err.Error()})
+		return
+	}
+
+	userIDValue, ok := c.Get("userID")
+	if !ok {
+		userIDValue = sessions.Default(c).Get("userID")
+	}
+	if userIDValue == nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		return
+	}
+	userID, ok := userIDValue.(int)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid session"})
+		return
+	}
+
+	orderEntity := orderReq.ToEntity()
+	orderEntity.Address.UserID = userID
+	orderEntity.BuyerID = userID
+
+	err := order.OrderService.CreateOrder(orderEntity)
+
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, dto.APIResponse{Code: dto.CodeUnknownError, Message: "Failed to create order"})
+	} else {
+		c.JSON(http.StatusCreated, dto.APIResponse{Code: dto.CodeSuccess, Message: "Order created successfully"})
+	}
+}

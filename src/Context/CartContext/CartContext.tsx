@@ -1,22 +1,25 @@
 import axios from "axios";
-import { createContext, useEffect, useState } from "react";
+import { createContext, ReactNode, useEffect, useState } from "react";
 
 export interface CartItem {
   id: number,
   name: string,
   title: string,
-  imgPath: string,
+  img_path: string,
   price: number,
-  num: number
+  num: number,
+  boss_id?: number,
+  product_id?: number
 }
 
-export let cartContext = createContext();
+export const cartContext = createContext<any>({});
 
-export function CartContextProvider(props){
+export function CartContextProvider({ children }: { children: ReactNode }){
  
   const [url, setUrl] = useState(window.location.origin) ;
   const [numOfCartItems, setNumOfCartItems] = useState(0) ;
-  const [cartItems, setCartItems] = useState<List<CartItem>>([]);
+  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [cartId, setCartId] = useState<number | null>(null);
   
   let headers = {
     access_token: localStorage.getItem("access_token"),
@@ -42,12 +45,15 @@ export function CartContextProvider(props){
     return  axios.get(`/api/v1/carts/list`, {
       headers
     }).then((response) => {
-      if(response.data?.status === 200) {
-        setNumOfCartItems(response.data.data.total) 
-        setCartItems(response.data.data.item)
-      }
+      const payload = response.data;
+      const items = Array.isArray(payload) ? payload : (payload?.data?.item ?? []);
+
+      setCartItems(items);
+      setNumOfCartItems(payload?.data?.total ?? items.length);
+      setCartId(payload?.data?.cart_id ?? payload?.data?.id ?? null);
+      return response;
     })
-    .catch((error)=> error)
+    .catch((error) => { throw error; });
   }
   
   async function deleteItem(id: number) {
@@ -57,10 +63,10 @@ export function CartContextProvider(props){
       headers
     }).then((response)=> {
       setCartItems(cartItems.filter((item: CartItem) => item.id != id))
-      setNumOfCartItems(numOfCartItems-1)
-      response
+      setNumOfCartItems((count) => Math.max(0, count - 1));
+      return response;
     })
-    .catch((error)=>error);
+    .catch((error) => { throw error; });
   }
   
   async function updateItem(id, num) {
@@ -70,32 +76,34 @@ export function CartContextProvider(props){
     },{
       headers
     }).then((response)=>response)
-    .catch((error)=>error);
+    .catch((error) => { throw error; });
   }
   
-  async function payOnline(shippingAddress, cartId){
-  
-    return axios.post(`http://127.0.0.1:5001/api/v1/orders/checkout-session/${cartId}?url=${url}`, {
-      shippingAddress
-    },{
-      headers
-    }).then((response)=>response)
-    .catch((error)=>error);
+  async function payOnline() {
+    throw new Error('gin-3at 尚未提供在线支付接口');
   }
-  
-  async function cashOrder(shippingAddress, cartId){
-  
-    return axios.post(`http://127.0.0.1:5001/api/v1/orders/${cartId}`, {
-      shippingAddress
-    },{
-      headers
-    }).then((response)=>response)
-    .catch((error)=>error);
+
+  async function cashOrder(shippingAddress: { details: string; phone: string; city: string }) {
+    const orderItems = cartItems.map((item) => ({
+      product_id: item.product_id ?? item.id,
+      quantity: item.num,
+      price: item.price,
+    }));
+    const amount = orderItems.reduce((total, item) => total + item.price * item.quantity, 0);
+
+    return axios.post('/api/v1/orders', {
+      amount,
+      address: {
+        name: localStorage.getItem('user_name') || 'Guest',
+        phone: shippingAddress.phone,
+        address: `${shippingAddress.details}, ${shippingAddress.city}`,
+      },
+      order_items: orderItems,
+    }, { headers });
   }
-  
-  async function getUserOrders(id){
-    return axios.get(`http://127.0.0.1:5001/api/v1/orders/user/${id}`).then((response)=> response)
-      .catch((error)=>error)
+
+  async function getUserOrders() {
+    return axios.get('/api/v1/orders', { withCredentials: true });
   }
 
   useEffect(()=>{
@@ -105,7 +113,7 @@ export function CartContextProvider(props){
   return <cartContext.Provider value={{
     cartItems, setCartItems, numOfCartItems, setNumOfCartItems,
     addToCart, getLoggedUserCart, deleteItem, updateItem, 
-    payOnline, cashOrder, getUserOrders, url}}>
-  { props.children}
+    payOnline, cashOrder, getUserOrders, cartId, url}}>
+  {children}
   </cartContext.Provider>
 }

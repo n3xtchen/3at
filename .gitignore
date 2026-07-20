@@ -1,6 +1,17 @@
 .DS_Store
-/node_modules/
+node_modules/
 
-# React Router
-/.react-router/
-/build/
+# Environment files (keep the template in version control)
+.env
+.env.*
+!.env.example
+
+# Build and framework output
+build/
+dist/
+.react-router/
+
+# Local logs and editor swap files
+*.log
+*.swp
+*.swo

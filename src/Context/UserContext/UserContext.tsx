@@ -1,47 +1,59 @@
 import axios from "axios";
-import { createContext, useEffect, useState } from "react";
+import { createContext, ReactNode, useState } from "react";
 
-export let userContext = createContext();
+export const userContext = createContext<any>({});
 
-export function UserContextProvider(props) {
+export function UserContextProvider({ children }: { children: ReactNode }) {
 
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("")
 
   function handleLogin({values, saveUserData, navigate}){
     setIsLoading(true);
-    axios.post(`/api/v1/user/login` , values).then(({data})=>{
-      const {user, access_token,refresh_token} = data.data;
-      const {id,user_name, avatar, nickname, email} = user;
+    const requestData = {
+      username: values.user_name,
+      password: values.password
+    };
+    axios.post(`/api/v1/users/login` , requestData, { withCredentials: true }).then(({data})=>{
+      const user = data.user;
+      const {id, username, email} = user;
 
-      localStorage.setItem('id', id);
-      localStorage.setItem('user_name', user_name);
-      localStorage.setItem('nick_name', nickname);
-      localStorage.setItem('avatar', avatar);
+      localStorage.setItem('id', String(id));
+      localStorage.setItem('user_name', username);
+      localStorage.setItem('nick_name', username);
+      localStorage.setItem('avatar', "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100");
       localStorage.setItem('email', email);
-      localStorage.setItem("access_token" , access_token)
-      localStorage.setItem("refresh_token" , refresh_token)
-      saveUserData()
-      navigate("/")
+      // gin-3at 使用 Cookie Session；该标记仅供前端路由判断登录状态。
+      localStorage.setItem("access_token", "session");
+      saveUserData();
+      setIsLoading(false);
+      navigate("/");
     }).catch((error)=>{
-      setErrorMsg(error.response.data.message)
+      const msg = error.response?.data?.error || error.response?.data?.message || "Login failed";
+      setErrorMsg(msg);
       setIsLoading(false);
     })
   }
 
   function handleRegister({values, navigate}){
     setIsLoading(true);
-    axios.post(`/api/v1/user/register` , values).then(()=>{
+    const requestData = {
+      username: values.user_name,
+      password: values.password,
+      email: `${values.user_name}@example.com`
+    };
+    axios.post(`/api/v1/users/register` , requestData, { withCredentials: true }).then(()=>{
       setIsLoading(false);
       navigate("/login")
     }).catch((error)=>{
-      setErrorMsg(error.response.data.message)
+      const msg = error.response?.data?.error || error.response?.data?.message || "Registration failed";
+      setErrorMsg(msg);
       setIsLoading(false);
     })
   }
 
   return <userContext.Provider value={{isLoading, setIsLoading, errorMsg, setErrorMsg, handleLogin, handleRegister}}>
-    {props.children}
+    {children}
   </userContext.Provider>
 }
 
