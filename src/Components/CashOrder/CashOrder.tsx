@@ -14,7 +14,7 @@ export default function CashOrder() {
 	const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY
 
   let navigate = useNavigate();
-  let { cashOrder, setNumOfCartItems } = useContext(cartContext);
+  let { cashOrder, getLoggedUserCart } = useContext(cartContext);
   const [isLoading, setIsLoading] = useState(false);
 
   const formik = useFormik({
@@ -29,7 +29,7 @@ export default function CashOrder() {
       try {
         const response = await cashOrder(values);
         if (response.status === 201 || response.data?.code === 0) {
-          setNumOfCartItems(0);
+          await getLoggedUserCart();
           navigate('/allorders');
         } else {
           toast.error(response.data?.message || '下单失败');

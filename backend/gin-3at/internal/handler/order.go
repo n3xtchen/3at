@@ -103,10 +103,9 @@ func (order *OrderHandler) Save(c *gin.Context) {
 	orderEntity.BuyerID = userID
 
 	err := order.OrderService.CreateOrder(orderEntity)
-
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, dto.APIResponse{Code: dto.CodeUnknownError, Message: "Failed to create order"})
-	} else {
-		c.JSON(http.StatusCreated, dto.APIResponse{Code: dto.CodeSuccess, Message: "Order created successfully"})
+		writeServiceError(c, err, "Failed to create order")
+		return
 	}
+	c.JSON(http.StatusCreated, dto.APIResponse{Code: dto.CodeSuccess, Message: "Order created successfully"})
 }
