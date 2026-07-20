@@ -1,4 +1,5 @@
 import { useContext, useState } from 'react'
+import toast from 'react-hot-toast'
 import { CartItem, cartContext } from '../../Context/CartContext/CartContext'
 
 export default function CartItemView(cartItem: CartItem) {
@@ -11,24 +12,27 @@ export default function CartItemView(cartItem: CartItem) {
 
   async function updateProduct(num: number) {
     setIsUpdated(false)
-    let response = await updateItem(product.id, num)
-    if (response?.data.status == 200) {
-      // todo: 如何优雅地部分更新 state
-      let newProduct: CartItem = {...product, num}
-      setProduct(newProduct)
+    try {
+      await updateItem(product.id, num)
+      if (num > 0) {
+        setProduct({...product, num})
+      }
+    } catch (error: any) {
+      toast.error(error.response?.data?.error || error.message || '更新购物车失败')
+    } finally {
       setIsUpdated(true)
-    }
-    // 如果数量减到 0，删除他
-    if (num === 0) {
-      deleteProduct()
     }
   }
 
   async function deleteProduct() {
     setIsDeleting(true)
-    await deleteItem(product.id)
-    // todo: 处理删除失败的情况
-    setIsDeleting(false)
+    try {
+      await deleteItem(product.id)
+    } catch (error: any) {
+      toast.error(error.response?.data?.error || error.message || '删除购物车失败')
+    } finally {
+      setIsDeleting(false)
+    }
   }
 
   return <div className='row justify-content-around  my-2 px-0 py-4 cart-item align-items-center py-2 border-bottom'>

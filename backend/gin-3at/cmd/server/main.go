@@ -44,25 +44,31 @@ func main() {
 	orderRepository := dao.NewOrderDao(db)
 	categoryRepository := dao.NewCategoryDao(db)
 	productRepository := dao.NewProductDao(db, cache)
+	cartRepository := dao.NewCartDao(db)
+	favoriteRepository := dao.NewFavoriteDao(db)
 
 	// service
 	userService := service.NewUserService(userRepository)
 	orderService := service.NewOrderService(db, orderRepository)
 	categoryService := service.NewCategoryService(categoryRepository)
 	productService := service.NewProductService(productRepository)
+	cartService := service.NewCartService(cartRepository, productRepository)
+	favoriteService := service.NewFavoriteService(favoriteRepository, productRepository)
 
 	// handler
 	userHandler := handler.NewUserHandler(userService)
 	orderHandler := handler.NewOrderHandler(orderService)
 	categoryHandler := handler.NewCategoryHandler(categoryService)
 	productHandler := handler.NewProductHandler(productService)
+	cartHandler := handler.NewCartHandler(cartService)
+	favoriteHandler := handler.NewFavoriteHandler(favoriteService)
 
 	// session
 	store := cookie.NewStore([]byte(appConf.Secret))
 	session := shared.NewCookieSession("session", store)
 
 	// router
-	r := router.SetupRouter(session.MiddleWares(), userHandler, orderHandler, categoryHandler, productHandler)
+	r := router.SetupRouter(session.MiddleWares(), userHandler, orderHandler, categoryHandler, productHandler, cartHandler, favoriteHandler)
 
 	r.Run(":" + appConf.Port) // 监听并在 0.0.0.0:8080 上启动服务
 }

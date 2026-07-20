@@ -29,12 +29,12 @@ func InitTestDB(dbConf *conf.MySQLConfig) *gorm.DB {
 	// Tests use a shared MySQL database. Recreate the tables so stale schemas and
 	// seed rows from a previous run cannot affect the current test suite.
 	db.Exec("SET FOREIGN_KEY_CHECKS = 0")
-	if err := db.Migrator().DropTable(&m.OrderItem{}, &m.Order{}, &m.Address{}, &m.Product{}, &m.Category{}, &m.User{}); err != nil {
+	if err := db.Migrator().DropTable(&m.OrderItem{}, &m.Order{}, &m.Address{}, &m.CartItem{}, &m.Favorite{}, &m.Product{}, &m.Category{}, &m.User{}); err != nil {
 		log.Fatalf("Failed to reset test tables: %v", err)
 	}
 	db.Exec("SET FOREIGN_KEY_CHECKS = 1")
 
-	if err := db.AutoMigrate(&m.User{}, &m.Category{}, &m.Product{}, &m.Order{}, &m.OrderItem{}, &m.Address{}); err != nil {
+	if err := db.AutoMigrate(&m.User{}, &m.Category{}, &m.Product{}, &m.CartItem{}, &m.Favorite{}, &m.Address{}, &m.Order{}, &m.OrderItem{}); err != nil {
 		log.Fatalf("Failed to migrate test database: %v", err)
 	}
 
@@ -92,10 +92,11 @@ func SeedTestDB(db *gorm.DB) {
 }
 
 func TeardownDB(db *gorm.DB) {
-	// seed data is not deleted, but you can drop tables if needed
 	log.Println("teardown DB")
-	if err := db.Migrator().DropTable(&m.Product{}, &m.Category{}, &m.Order{}, &m.OrderItem{}, &m.Address{}, &m.User{}); err != nil {
+	db.Exec("SET FOREIGN_KEY_CHECKS = 0")
+	if err := db.Migrator().DropTable(&m.OrderItem{}, &m.Order{}, &m.Address{}, &m.CartItem{}, &m.Favorite{}, &m.Product{}, &m.Category{}, &m.User{}); err != nil {
 		log.Fatalf("Failed to drop tables: %v", err)
 	}
+	db.Exec("SET FOREIGN_KEY_CHECKS = 1")
 	log.Println("Tables dropped successfully.")
 }

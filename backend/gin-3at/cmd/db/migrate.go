@@ -17,7 +17,18 @@ func main() {
 	mysqlConf := appConf.MySQL
 	db := pkg.InitMySQL(mysqlConf.User, mysqlConf.Password, mysqlConf.Host, mysqlConf.Port, mysqlConf.Database)
 
-	db.AutoMigrate(&m.Category{}, &m.Product{}, &m.Order{}, &m.OrderItem{}, &m.Address{})
+	if err := db.AutoMigrate(
+		&m.User{},
+		&m.Category{},
+		&m.Product{},
+		&m.CartItem{},
+		&m.Favorite{},
+		&m.Address{},
+		&m.Order{},
+		&m.OrderItem{},
+	); err != nil {
+		log.Fatalf("Failed to migrate database: %v", err)
+	}
 
 	log.Println("Database setup completed successfully.")
 }

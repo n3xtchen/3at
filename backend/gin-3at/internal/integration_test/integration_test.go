@@ -63,20 +63,26 @@ func setupTestServer() *gin.Engine {
 	userRepository := dao.NewUserDao(db.Debug())
 	categoryRepository := dao.NewCategoryDao(db.Debug())
 	productRepository := dao.NewProductDao(db.Debug(), cache)
+	cartRepository := dao.NewCartDao(db.Debug())
+	favoriteRepository := dao.NewFavoriteDao(db.Debug())
 
 	// service
 	orderService := service.NewOrderService(db, orderRepository)
 	userService := service.NewUserService(userRepository)
 	categoryService := service.NewCategoryService(categoryRepository)
 	productService := service.NewProductService(productRepository)
+	cartService := service.NewCartService(cartRepository, productRepository)
+	favoriteService := service.NewFavoriteService(favoriteRepository, productRepository)
 
 	// handler
 	orderHandler := handler.NewOrderHandler(orderService)
 	userHandler := handler.NewUserHandler(userService)
 	categoryHandler := handler.NewCategoryHandler(categoryService)
 	productHandler := handler.NewProductHandler(productService)
+	cartHandler := handler.NewCartHandler(cartService)
+	favoriteHandler := handler.NewFavoriteHandler(favoriteService)
 
-	r := router.SetupRouter(sessionInitor.MiddleWares(), userHandler, orderHandler, categoryHandler, productHandler)
+	r := router.SetupRouter(sessionInitor.MiddleWares(), userHandler, orderHandler, categoryHandler, productHandler, cartHandler, favoriteHandler)
 
 	return r
 }

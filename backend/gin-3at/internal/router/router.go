@@ -14,7 +14,7 @@ import (
 	"github.com/n3xtchen/gin-3at/internal/middleware"
 )
 
-func SetupRouter(middlewares []gin.HandlerFunc, userHandler *handler.UserHandler, orderHandler *handler.OrderHandler, categoryHandler *handler.CategoryHandler, productHandler *handler.ProductHandler) *gin.Engine {
+func SetupRouter(middlewares []gin.HandlerFunc, userHandler *handler.UserHandler, orderHandler *handler.OrderHandler, categoryHandler *handler.CategoryHandler, productHandler *handler.ProductHandler, cartHandler *handler.CartHandler, favoriteHandler *handler.FavoriteHandler) *gin.Engine {
 
 	router := gin.Default()
 
@@ -47,18 +47,23 @@ func SetupRouter(middlewares []gin.HandlerFunc, userHandler *handler.UserHandler
 		v1.GET("/products", productHandler.GetAllProducts)
 		v1.GET("/product/list", productHandler.GetAllProducts)
 
-		// Carts & Favorites (Mock to avoid frontend 404 errors)
-		v1.GET("/carts/list", func(c *gin.Context) {
-			c.JSON(200, []interface{}{})
-		})
-		v1.GET("/favorites/list", func(c *gin.Context) {
-			c.JSON(200, []interface{}{})
-		})
 		authed := v1.Group("/")
 		authed.Use(middleware.AuthRequired())
 		{
 			authed.GET("/users/me", userHandler.CurrentUser)
-			// orders
+
+			// Carts
+			authed.GET("/carts/list", cartHandler.List)
+			authed.POST("/carts/create", cartHandler.Add)
+			authed.POST("/carts/update", cartHandler.Update)
+			authed.POST("/carts/delete", cartHandler.Delete)
+
+			// Favorites
+			authed.GET("/favorites/list", favoriteHandler.List)
+			authed.POST("/favorites/create", favoriteHandler.Add)
+			authed.POST("/favorites/delete", favoriteHandler.Delete)
+
+			// Orders
 			authed.GET("/orders", orderHandler.List)
 			authed.GET("/orders/:id", orderHandler.Detail)
 			authed.POST("/orders", orderHandler.Save)

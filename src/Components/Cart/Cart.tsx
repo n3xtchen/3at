@@ -18,7 +18,7 @@ export default function Cart({changeHref}) {
     setTotalCartPrice(cartItems.map((item: CartItem) => item.price * item.num)
                       .reduce((sum: number, current: number) => sum + current, 0))
     changeHref(window.location.hash)
-  },[])
+  },[cartItems, changeHref])
 
   return cartItems ? numOfCartItems>0 ?
     <div className=" mt-5 cart-details ">

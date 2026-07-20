@@ -1,74 +1,102 @@
 import axios from "axios";
 import { createContext, ReactNode, useEffect, useState } from "react";
 
+export interface FavoriteItem {
+  id: number;
+  favorite_id?: number;
+  product_id: number;
+  boss_id: number;
+  name: string;
+  title: string;
+  description?: string;
+  price: number;
+  img_path: string;
+  category_id: number;
+  category?: {
+    id: number;
+    category_name: string;
+  };
+}
+
 export const wishlistContext = createContext<any>({});
+const sessionConfig = { withCredentials: true };
 
-export function WishListContextProvider({ children }: { children: ReactNode }){
+function normalizeFavorite(item: any): FavoriteItem {
+  return {
+    id: Number(item.id ?? item.product_id),
+    favorite_id: item.favorite_id ? Number(item.favorite_id) : undefined,
+    product_id: Number(item.product_id ?? item.id),
+    boss_id: Number(item.boss_id ?? 0),
+    name: item.name ?? item.title ?? "",
+    title: item.title ?? item.name ?? "",
+    description: item.description,
+    price: Number(item.price ?? 0),
+    img_path: item.img_path ?? item.image_url ?? "",
+    category_id: Number(item.category_id ?? item.category?.id ?? 0),
+    category: item.category,
+  };
+}
 
-    const [wishItems, setWishItems] = useState<any[]>([]);
-    const [numOfWishListItems, setNumOfWishListItems] = useState(0);
-    const [likedProducts, setLikedProducts] = useState<number[]>([]);
+export function WishListContextProvider({ children, userData }: { children: ReactNode; userData?: string | null }) {
+  const [wishItems, setWishItems] = useState<FavoriteItem[]>([]);
+  const [numOfWishListItems, setNumOfWishListItems] = useState(0);
+  const [likedProducts, setLikedProducts] = useState<number[]>([]);
 
-    let headers = {
-      access_token: localStorage.getItem("access_token"),
-      refresh_token: localStorage.getItem("refresh_token"),
+  async function getLoggedUserWishList() {
+    if (!localStorage.getItem("access_token")) {
+      setWishItems([]);
+      setLikedProducts([]);
+      setNumOfWishListItems(0);
+      return null;
     }
 
-    async function getLoggedUserWishList(){
-       return axios.get(`/api/v1/favorites/list` ,{
-            headers
-        }).then((response)=> {
-          const payload = response.data;
-          const items = Array.isArray(payload) ? payload : (payload?.data?.item ?? []);
+    const response = await axios.get(`/api/v1/favorites/list`, sessionConfig);
+    const payload = response.data;
+    const rawItems = Array.isArray(payload)
+      ? payload
+      : payload?.items ?? payload?.data?.items ?? payload?.data?.item ?? [];
+    const items = rawItems.map(normalizeFavorite);
+    setWishItems(items);
+    setNumOfWishListItems(Number(payload?.total ?? payload?.data?.total ?? items.length));
+    setLikedProducts(items.map((item: FavoriteItem) => item.product_id));
+    return response;
+  }
 
-          setWishItems(items);
-          setNumOfWishListItems(payload?.data?.total ?? items.length);
-          setLikedProducts(items.map((item: any) => item.product_id));
-          return response;
-        })
-        .catch((error) => { throw error; });
+  async function addToWishList(product_id: number) {
+    const response = await axios.post(`/api/v1/favorites/create`, {
+      product_id,
+    }, sessionConfig);
+    setLikedProducts((ids) => ids.includes(product_id) ? ids : ids.concat(product_id));
+    await getLoggedUserWishList();
+    return response;
+  }
+
+  async function deleteFromWishList(product_id: number) {
+    const response = await axios.post(`/api/v1/favorites/delete`, {
+      product_id,
+    }, sessionConfig);
+    setLikedProducts((ids) => ids.filter((id) => id !== product_id));
+    await getLoggedUserWishList();
+    return response;
+  }
+
+  useEffect(() => {
+    if (!userData) {
+      setWishItems([]);
+      setLikedProducts([]);
+      setNumOfWishListItems(0);
+      return;
     }
+    getLoggedUserWishList().catch(() => undefined);
+  }, [userData]);
 
-    async function addToWishList(product_id: number, boss_id: number) {
-      return  await axios.post(`/api/v1/favorites/create`, {
-        product_id,
-        boss_id
-      },{
-        headers
-      }).then((response)=> {
-        setLikedProducts((ids) => ids.concat(product_id));
-        return response
-      })
-      .catch((error) => { throw error; });
-    }
-
-    function deleteFromWishList(product_id: number){
-
-      const product = wishItems.find((item) => item.product_id === product_id);
-      if (!product) return Promise.resolve(null);
-      const id = product.id;
-
-      return axios.post(`/api/v1/favorites/delete`, {
-        id
-      }, {
-        headers
-      }).then((response)=> {
-        setLikedProducts((ids) => ids.filter((id) => id !== product_id));
-        return response
-      })
-      .catch((error) => { throw error; });
-    }
-
-    useEffect(()=>{
-      getLoggedUserWishList()
-    },[])
-
-    return <wishlistContext.Provider value={{
-      getLoggedUserWishList,
-      wishItems, setWishItems,
-      likedProducts, setLikedProducts,
-      addToWishList, deleteFromWishList, 
-      numOfWishListItems, setNumOfWishListItems}}>
-      {children}
-    </wishlistContext.Provider>
- }
+  return <wishlistContext.Provider value={{
+    getLoggedUserWishList,
+    wishItems, setWishItems,
+    likedProducts, setLikedProducts,
+    addToWishList, deleteFromWishList,
+    numOfWishListItems, setNumOfWishListItems,
+  }}>
+    {children}
+  </wishlistContext.Provider>;
+}
