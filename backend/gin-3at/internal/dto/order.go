@@ -10,7 +10,7 @@ import (
 type CreateOrderItemReq struct {
 	ProductID int     `json:"product_id" binding:"required"`     // ID of the Product
 	Quantity  int     `json:"quantity" binding:"required,min=1"` // Quantity of the product in the Order
-	Price     float64 `json:"price" binding:"required"`          // Price of the product at the time of order
+	Price     float64 `json:"price"`                             // Deprecated client hint; server always reloads the product price
 }
 
 func (c *CreateOrderItemReq) ToEntity() e.OrderItem {
@@ -24,7 +24,7 @@ func (c *CreateOrderItemReq) ToEntity() e.OrderItem {
 // Order Create Request
 // includes details about the order, Address, and OrderItems.
 type CreateOrderReq struct {
-	Amount     float64              `json:"amount" binding:"required"` // Total amount of the order
+	Amount     float64              `json:"amount"` // Deprecated client hint; server always recalculates the amount
 	Address    CreateAddressReq     `json:"address" binding:"required"`
 	OrderItems []CreateOrderItemReq `json:"order_items" binding:"required"`
 }

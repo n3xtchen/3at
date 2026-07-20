@@ -104,12 +104,9 @@ export function CartContextProvider({ children, userData }: { children: ReactNod
     const orderItems = cartItems.map((item) => ({
       product_id: item.product_id,
       quantity: item.num,
-      price: item.price,
     }));
-    const amount = orderItems.reduce((total, item) => total + item.price * item.quantity, 0);
 
     return axios.post('/api/v1/orders', {
-      amount,
       address: {
         name: localStorage.getItem('user_name') || 'Guest',
         phone: shippingAddress.phone,

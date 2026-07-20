@@ -7,6 +7,7 @@ var (
 	ErrInsufficientStock = &BizError{Code: http.StatusBadRequest, Message: "Insufficient product stock"}
 	ErrProductNotFound   = &BizError{Code: http.StatusNotFound, Message: "Product not found"}
 	ErrItemNotFound      = &BizError{Code: http.StatusNotFound, Message: "Item not found"}
+	ErrInvalidOrder      = &BizError{Code: http.StatusBadRequest, Message: "Order must contain at least one valid item"}
 )
 
 type BizError struct {

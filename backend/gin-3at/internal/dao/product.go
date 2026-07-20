@@ -1,10 +1,6 @@
 package dao
 
 import (
-	"context"
-	"encoding/json"
-	"strconv"
-
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 
@@ -89,25 +85,11 @@ func (dao *ProductDao) List() ([]*e.Product, error) {
 // with Category, you can use Preload to load the category information.
 func (dao *ProductDao) FindByID(productID int) (*e.Product, error) {
 	var productModel m.Product
-
-	ctx := context.Background()
-	cacheKey := "product:" + strconv.Itoa(productID)
-	productCache, err := dao.cache.Get(ctx, cacheKey).Result()
-	if err == nil {
-		if unmarshalErr := json.Unmarshal([]byte(productCache), &productModel); unmarshalErr == nil {
-			product := productModel.ToEntity()
-			return &product, nil
-		}
-	}
-
+	// Stock participates in cart and order validation, so this query must not
+	// use a cache that can become stale after an order decrements inventory.
 	if err := dao.db.Preload("Category").First(&productModel, productID).Error; err != nil {
 		return nil, err
 	}
-	if productCache, marshalErr := json.Marshal(productModel); marshalErr == nil {
-		// Cache failures must not make a valid product unavailable.
-		_ = dao.cache.Set(ctx, cacheKey, productCache, 0).Err()
-	}
-
 	product := productModel.ToEntity()
 	return &product, nil
 }

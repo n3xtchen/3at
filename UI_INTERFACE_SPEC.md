@@ -57,7 +57,7 @@
 | `deleteItem` | `id: number` | 通过 `POST /api/v1/carts/delete` 删除当前用户的购物车项。 |
 | `updateItem` | `id: number, num: number` | 通过 `POST /api/v1/carts/update` 更新数量；数量小于等于 0 时删除。 |
 | `payOnline` | 无 | 当前后端尚未提供在线支付接口，调用时会提示不可用。 |
-| `cashOrder` | `shippingAddress: {details, phone, city}` | 转换为 `gin-3at` 的订单 DTO，通过 `POST /api/v1/orders` 下达货到付款订单。 |
+| `cashOrder` | `shippingAddress: {details, phone, city}` | 通过 `POST /api/v1/orders` 下达货到付款订单；前端只提交地址、商品 ID 和数量，价格、金额、库存和购物车清理由后端事务处理。 |
 | `getUserOrders` | 无 | 通过 `GET /api/v1/orders` 获取当前 Session 用户的订单。 |
 
 ---
