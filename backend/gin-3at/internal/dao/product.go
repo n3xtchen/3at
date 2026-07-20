@@ -91,19 +91,23 @@ func (dao *ProductDao) FindByID(productID int) (*e.Product, error) {
 	var productModel m.Product
 
 	ctx := context.Background()
-	productCache, err := dao.cache.Get(ctx, strconv.Itoa(productID)).Result()
-	if err == redis.Nil {
-		if err := dao.db.Preload("Category").First(&productModel, productID).Error; err != nil {
-			return nil, err
+	cacheKey := "product:" + strconv.Itoa(productID)
+	productCache, err := dao.cache.Get(ctx, cacheKey).Result()
+	if err == nil {
+		if unmarshalErr := json.Unmarshal([]byte(productCache), &productModel); unmarshalErr == nil {
+			product := productModel.ToEntity()
+			return &product, nil
 		}
-		productCache, err := json.Marshal(productModel)
-		if err == nil {
-			dao.cache.Set(ctx, strconv.Itoa(productID), productCache, 0)
-		}
-	} else {
-		err = json.Unmarshal([]byte(productCache), &productModel)
 	}
-	// Convert m.Product to e.Product
+
+	if err := dao.db.Preload("Category").First(&productModel, productID).Error; err != nil {
+		return nil, err
+	}
+	if productCache, marshalErr := json.Marshal(productModel); marshalErr == nil {
+		// Cache failures must not make a valid product unavailable.
+		_ = dao.cache.Set(ctx, cacheKey, productCache, 0).Err()
+	}
+
 	product := productModel.ToEntity()
 	return &product, nil
 }

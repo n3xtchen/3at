@@ -28,10 +28,10 @@ export default function ProductView(prod: Product) {
   let { addToCart } = useContext(cartContext);
   let { likedProducts, addToWishList, deleteFromWishList } = useContext(wishlistContext);
 
-  async function addProductToCart(bossId: number, productId: number, num: number){
+  async function addProductToCart(productId: number, num: number){
     setAddedProduct(productId);
     try {
-      const response = await addToCart(bossId, productId, num);
+      const response = await addToCart(productId, num);
       if (response?.status >= 200 && response.status < 300) {
         toast.success(response.statusText || 'Added to cart');
       } else {
@@ -44,10 +44,10 @@ export default function ProductView(prod: Product) {
     }
   }
 
-  async function addProductToWishList(productId: number, bossId: number){
+  async function addProductToWishList(productId: number){
     setLikedItem(productId);
     try {
-      const response = await addToWishList(productId, bossId);
+      const response = await addToWishList(productId);
       const data = response?.data;
       if (data?.status === 200 || (response?.status >= 200 && response.status < 300)) {
         toast.success(data?.msg || 'Added to wishlist');
@@ -61,10 +61,10 @@ export default function ProductView(prod: Product) {
     }
   }
 
-  async function removeProductFromWishList(productId: number, bossId: number){
+  async function removeProductFromWishList(productId: number){
     setLikedItem(productId);
     try {
-      const response = await deleteFromWishList(productId, bossId);
+      const response = await deleteFromWishList(productId);
       if (response?.status >= 200 && response.status < 300) {
         toast.success('Removed from wishlist');
       } else {
@@ -87,8 +87,8 @@ export default function ProductView(prod: Product) {
       {product.id == likedItem ? <i className='fas fa-spin fa-spinner  position-absolute top-0 text-danger end-0 p-1' ></i>:""}
       {/* 是否喜欢 */}
       { likedProducts.includes(product.id) && likedItem == 0 ? 
-        <i onClick={()=>removeProductFromWishList(product.id, product.boss_id)} className="fa-solid fa-heart position-absolute top-0 text-danger end-0 p-1 "></i> :
-        <i onClick={()=>addProductToWishList(product.id, product.boss_id)} className="fa-solid fa-heart position-absolute top-0  end-0 p-1 "></i>
+        <i onClick={()=>removeProductFromWishList(product.id)} className="fa-solid fa-heart position-absolute top-0 text-danger end-0 p-1 "></i> :
+        <i onClick={()=>addProductToWishList(product.id)} className="fa-solid fa-heart position-absolute top-0  end-0 p-1 "></i>
       }
       <Link to={`/productDetails/${product.id}`}>
         <img src={product.img_path} alt="" className='w-100 p-2' />
@@ -102,7 +102,7 @@ export default function ProductView(prod: Product) {
           </span>
         </div>
       </Link>
-      {addedProduct == product.id ? <button className='btn bg-main text-white w-100 my-2'><i className='fas fa-spinner fa-spin'></i> Adding... </button>:<button onClick={()=>addProductToCart(product.boss_id, product.id, 1)} className='btn bg-main text-white w-100 my-2'>Add to Cart + </button>}
+      {addedProduct == product.id ? <button className='btn bg-main text-white w-100 my-2'><i className='fas fa-spinner fa-spin'></i> Adding... </button>:<button onClick={()=>addProductToCart(product.id, 1)} className='btn bg-main text-white w-100 my-2'>Add to Cart + </button>}
     </div>
   </div>
 }

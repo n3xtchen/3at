@@ -13,6 +13,7 @@ var ProductSeed = []m.Product{
 		Name:        "Smartphone X",
 		Description: "Latest model with advanced features",
 		Price:       699.99,
+		Stock:       10,
 		CategoryID:  3, // Sub-category of Electronics
 		ImageURL:    "https://example.com/images/smartphone-x.jpg",
 	},
@@ -21,6 +22,7 @@ var ProductSeed = []m.Product{
 		Name:        "Laptop Pro",
 		Description: "High-performance laptop for professionals",
 		Price:       1299.99,
+		Stock:       5,
 		CategoryID:  1, // Top-level category Electronics
 		ImageURL:    "https://example.com/images/laptop-pro.jpg",
 	},
@@ -29,6 +31,7 @@ var ProductSeed = []m.Product{
 		Name:        "Book of Knowledge",
 		Description: "A comprehensive guide to modern technology",
 		Price:       29.99,
+		Stock:       20,
 		CategoryID:  2, // Top-level category Books
 		ImageURL:    "https://example.com/images/book-of-knowledge.jpg",
 	},

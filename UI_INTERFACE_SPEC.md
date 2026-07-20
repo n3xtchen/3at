@@ -38,7 +38,7 @@
 | `id` | `number` | 购物车条目的唯一标识符。 |
 | `name` | `string` | 商品名称。 |
 | `title` | `string` | 商品标题。 |
-| `imgPath` | `string` | 商品图片的 URL。 |
+| `img_path` | `string` | 商品图片的 URL。 |
 | `price` | `number` | 商品单价。 |
 | `num` | `number` | 购物车中的商品数量。 |
 
@@ -52,13 +52,13 @@
 ### 方法
 | 方法 | 参数 | 描述 |
 | :--- | :--- | :--- |
-| `addToCart` | `bossId: number, productId: number, num: number` | 预留接口；当前 `gin-3at` 尚未提供购物车写入路由。 |
-| `getLoggedUserCart` | 无 | 通过 `GET /api/v1/carts/list` 获取当前用户的购物车项；当前 `gin-3at` 返回空数组 Mock。 |
-| `deleteItem` | `id: number` | 预留接口；当前 `gin-3at` 尚未提供购物车删除路由。 |
-| `updateItem` | `id: number, num: number` | 预留接口；当前 `gin-3at` 尚未提供购物车更新路由。 |
+| `addToCart` | `productId: number, num: number` | 通过 `POST /api/v1/carts/create` 添加商品；用户身份从 Cookie Session 获取。重复商品会累加数量。 |
+| `getLoggedUserCart` | 无 | 通过 `GET /api/v1/carts/list` 获取当前用户的持久化购物车。 |
+| `deleteItem` | `id: number` | 通过 `POST /api/v1/carts/delete` 删除当前用户的购物车项。 |
+| `updateItem` | `id: number, num: number` | 通过 `POST /api/v1/carts/update` 更新数量；数量小于等于 0 时删除。 |
 | `payOnline` | 无 | 当前后端尚未提供在线支付接口，调用时会提示不可用。 |
 | `cashOrder` | `shippingAddress: {details, phone, city}` | 转换为 `gin-3at` 的订单 DTO，通过 `POST /api/v1/orders` 下达货到付款订单。 |
-| `getUserOrders` | 无 | 后端当前尚未提供订单查询路由，暂时返回空列表。 |
+| `getUserOrders` | 无 | 通过 `GET /api/v1/orders` 获取当前 Session 用户的订单。 |
 
 ---
 
@@ -69,18 +69,39 @@
 ### 状态/数据
 | 名称 | 类型 | 描述 |
 | :--- | :--- | :--- |
-| `wishItems` | `any[]` | 收藏夹中保存的项目列表。 |
+| `wishItems` | `FavoriteItem[]` | 收藏夹中保存的商品项目列表。 |
 | `likedProducts` | `number[]` | 当前已收藏的商品 ID 数组（用于 UI 心形图标状态）。 |
 | `numOfWishListItems` | `number` | 收藏夹内项目的总数。 |
 
 ### 方法
 | 方法 | 参数 | 描述 |
 | :--- | :--- | :--- |
-| `getLoggedUserWishList` | 无 | 通过 `GET /api/v1/favorites/list` 获取用户的收藏列表；当前 `gin-3at` 返回空数组 Mock。 |
-| `addToWishList` | `product_id: number, boss_id: number` | 预留接口；当前 `gin-3at` 尚未提供收藏写入路由。 |
-| `deleteFromWishList` | `product_id: number` | 预留接口；当前 `gin-3at` 尚未提供收藏删除路由。 |
+| `getLoggedUserWishList` | 无 | 通过 `GET /api/v1/favorites/list` 获取当前 Session 用户的收藏列表。 |
+| `addToWishList` | `product_id: number` | 通过 `POST /api/v1/favorites/create` 收藏商品；重复请求幂等。 |
+| `deleteFromWishList` | `product_id: number` | 通过 `POST /api/v1/favorites/delete` 取消当前用户的收藏。 |
 
 ---
+
+### 3.1 收藏接口响应
+
+```json
+{
+  "items": [
+    {
+      "id": 1,
+      "favorite_id": 10,
+      "product_id": 1,
+      "name": "Smartphone X",
+      "title": "Smartphone X",
+      "price": 699.99,
+      "img_path": "https://example.com/image.jpg"
+    }
+  ],
+  "total": 1
+}
+```
+
+用户 ID、卖家 ID 和 `boss_id` 不由前端提交或决定。
 
 ## 4. 商品上下文 (`ProductContext`)
 

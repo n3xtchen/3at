@@ -1,0 +1,82 @@
+package handler
+
+import (
+	"errors"
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/n3xtchen/gin-3at/internal/dto"
+	"github.com/n3xtchen/gin-3at/internal/service"
+)
+
+type CartHandler struct {
+	CartService service.CartService
+}
+
+func NewCartHandler(cartService service.CartService) *CartHandler {
+	return &CartHandler{CartService: cartService}
+}
+
+func (handler *CartHandler) List(c *gin.Context) {
+	userID := c.GetInt("userID")
+	items, err := handler.CartService.List(userID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to retrieve cart"})
+		return
+	}
+	c.JSON(http.StatusOK, dto.ToCartRes(items))
+}
+
+func (handler *CartHandler) Add(c *gin.Context) {
+	var request dto.AddCartItemReq
+	if err := c.ShouldBindJSON(&request); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	item, err := handler.CartService.Add(c.GetInt("userID"), request.ProductID, request.Quantity)
+	if err != nil {
+		writeServiceError(c, err, "Failed to add cart item")
+		return
+	}
+	c.JSON(http.StatusCreated, dto.ToCartItemRes(item))
+}
+
+func (handler *CartHandler) Update(c *gin.Context) {
+	var request dto.UpdateCartItemReq
+	if err := c.ShouldBindJSON(&request); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	item, err := handler.CartService.Update(c.GetInt("userID"), request.ItemID, request.Quantity)
+	if err != nil {
+		writeServiceError(c, err, "Failed to update cart item")
+		return
+	}
+	c.JSON(http.StatusOK, dto.ToCartItemRes(item))
+}
+
+func (handler *CartHandler) Delete(c *gin.Context) {
+	var request dto.DeleteCartItemReq
+	if err := c.ShouldBindJSON(&request); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	if err := handler.CartService.Delete(c.GetInt("userID"), request.ItemID); err != nil {
+		writeServiceError(c, err, "Failed to delete cart item")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Cart item deleted"})
+}
+
+func writeServiceError(c *gin.Context, err error, fallback string) {
+	var businessError *service.BizError
+	if errors.As(err, &businessError) {
+		c.JSON(businessError.Code, gin.H{"error": businessError.Message})
+		return
+	}
+	c.JSON(http.StatusInternalServerError, gin.H{"error": fallback})
+}

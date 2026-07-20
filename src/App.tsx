@@ -87,8 +87,8 @@ function App() {
   return <>
     <UserContextProvider>
       <ProductContextProvider>
-        <CartContextProvider>
-          <WishListContextProvider>
+        <CartContextProvider userData={userData}>
+          <WishListContextProvider userData={userData}>
             <Toaster/>
             <RouterProvider router={routers} />
           </WishListContextProvider>

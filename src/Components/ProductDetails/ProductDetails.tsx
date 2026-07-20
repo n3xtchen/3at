@@ -6,7 +6,7 @@ import {productContext} from '../../Context/ProductContext/ProductContext';
 import toast from 'react-hot-toast';
 
 export default function ProductDetails() {
-  let {addToCart, setNumOfCartItems} = useContext(cartContext);
+  let {addToCart} = useContext(cartContext);
   const [isLoading, setIsLoading] = useState(false)
   let settings = {
     dots: true,
@@ -18,13 +18,13 @@ export default function ProductDetails() {
 
   async function addProduct(productId: number){
     setIsLoading(true);
-      let response =  await addToCart(productId);
-      if (response?.data?.status === "success") {
+      let response =  await addToCart(productId, 1);
+      if (response?.status >= 200 && response.status < 300) {
         setIsLoading(false);
-        setNumOfCartItems(response.data.numOfCartItems)
-        toast.success(response.data.message)
+        toast.success('Added to cart')
       } else {
-        toast.error(response.message);
+        toast.error('加入购物车失败');
+        setIsLoading(false);
       }
   }
 

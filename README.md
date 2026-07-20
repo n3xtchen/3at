@@ -31,10 +31,11 @@ npm run dev
 cd backend/gin-3at
 go mod download
 go test ./...
+go run ./cmd/db
 go run ./cmd/server
 ```
 
-后端默认监听 `http://127.0.0.1:8080`。首次运行请根据 `backend/gin-3at/.env.example` 创建 `backend/gin-3at/.env`，并配置 MySQL、Redis 和 `APP_SECRET`。
+后端默认监听 `http://127.0.0.1:8080`。首次运行请根据 `backend/gin-3at/.env.example` 创建 `backend/gin-3at/.env`，并配置 MySQL、Redis 和 `APP_SECRET`。首次启动或模型变更后先执行 `go run ./cmd/db`，创建购物车和收藏夹表，再执行 `go run ./cmd/server`。
 
 ## 环境变量
 
@@ -61,4 +62,4 @@ src/
 
 ## 后端说明
 
-当前前端通过 Vite 代理访问仓库内的 `backend/gin-3at`。用户、商品、分类、Session 校验和订单查询/创建接口正在按统一契约接入；购物车和收藏夹写操作、在线支付仍在整改中。前端代理地址保持 `/api` → `http://127.0.0.1:8080`，支付服务代理保持 `/create-payment-intent` → `http://localhost:4242`。
+当前前端通过 Vite 代理访问仓库内的 `backend/gin-3at`。用户、商品、分类、Session 校验、购物车、收藏夹和订单查询/创建接口已经按统一契约接入；订单金额服务端重算和在线支付仍在整改中。前端代理地址保持 `/api` → `http://127.0.0.1:8080`，支付服务代理保持 `/create-payment-intent` → `http://localhost:4242`。
