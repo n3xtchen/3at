@@ -1,6 +1,5 @@
 import './App.css';
 import { Toaster } from 'react-hot-toast';
-import axios from 'axios';
 import { RouterProvider, createHashRouter } from 'react-router-dom';
 import Layout from './Components/Layout/Layout';
 import Cart from './Components/Cart/Cart';
@@ -23,9 +22,13 @@ import OrderDetails from './Components/OrderDetails/OrderDetails';
 
 import { UserContextProvider } from './Context/UserContext/UserContext';
 import { ProductContextProvider } from './Context/ProductContext/ProductContext';
+import { authApi } from './api/auth';
+import { setUnauthorizedHandler } from './api/client';
+import type { SessionUser } from './types/api';
 
 function App() {
-  const [userData, setUserData] = useState<string | null>(null)
+  const [userData, setUserData] = useState<SessionUser | null>(null)
+  const [authChecked, setAuthChecked] = useState(false);
   const [hash, setHash] = useState<string | null>(null);
 
   function changeHref(value: string){
@@ -38,50 +41,45 @@ function App() {
       {path:"login" , element:<Login changeHref={changeHref} saveUserData = {saveUserData}/>},
       {path:"register" , element:< Register changeHref={changeHref}/>},
 
-      {path:"cart" , element:<ProtectedRoute ><Cart  changeHref={changeHref}/> </ProtectedRoute>},
-      {path:"categories" , element:<ProtectedRoute  ><Categories  changeHref={changeHref}/> </ProtectedRoute>},
-      {path:"products" , element:<ProtectedRoute><Products changeHref={changeHref} /></ProtectedRoute>},
+      {path:"cart" , element:<ProtectedRoute isAuthenticated={Boolean(userData)} isChecking={!authChecked}><Cart changeHref={changeHref}/></ProtectedRoute>},
+      {path:"categories" , element:<ProtectedRoute isAuthenticated={Boolean(userData)} isChecking={!authChecked}><Categories changeHref={changeHref}/></ProtectedRoute>},
+      {path:"products" , element:<ProtectedRoute isAuthenticated={Boolean(userData)} isChecking={!authChecked}><Products changeHref={changeHref}/></ProtectedRoute>},
 
-      {path:"allorders" , element:<ProtectedRoute ><AllOrders changeHref = {changeHref}/> </ProtectedRoute>},
-      {path:"productDetails/:id" , element:<ProtectedRoute><ProductDetails/> </ProtectedRoute>},
-      {path:"categoryproducts/:id" , element:<ProtectedRoute><CategoryProducts/> </ProtectedRoute>},
-      {path:"orderdetails/:index" , element:<ProtectedRoute><OrderDetails/> </ProtectedRoute>},
-      {path:"wishlist" , element:<ProtectedRoute><WishList  changeHref={changeHref}/></ProtectedRoute>},
-      {path:"onlinepay" , element:<ProtectedRoute><OnlinePay/></ProtectedRoute>},
-      {path:"cashorder" , element:<ProtectedRoute><CashOrder/></ProtectedRoute>},
+      {path:"allorders" , element:<ProtectedRoute isAuthenticated={Boolean(userData)} isChecking={!authChecked}><AllOrders changeHref={changeHref}/></ProtectedRoute>},
+      {path:"productDetails/:id" , element:<ProtectedRoute isAuthenticated={Boolean(userData)} isChecking={!authChecked}><ProductDetails/></ProtectedRoute>},
+      {path:"categoryproducts/:id" , element:<ProtectedRoute isAuthenticated={Boolean(userData)} isChecking={!authChecked}><CategoryProducts/></ProtectedRoute>},
+      {path:"orderdetails/:index" , element:<ProtectedRoute isAuthenticated={Boolean(userData)} isChecking={!authChecked}><OrderDetails/></ProtectedRoute>},
+      {path:"wishlist" , element:<ProtectedRoute isAuthenticated={Boolean(userData)} isChecking={!authChecked}><WishList changeHref={changeHref}/></ProtectedRoute>},
+      {path:"onlinepay" , element:<ProtectedRoute isAuthenticated={Boolean(userData)} isChecking={!authChecked}><OnlinePay/></ProtectedRoute>},
+      {path:"cashorder" , element:<ProtectedRoute isAuthenticated={Boolean(userData)} isChecking={!authChecked}><CashOrder/></ProtectedRoute>},
     ]}
   ])
 
-  function saveUserData(){
-    const userId = localStorage.getItem("id")
-    setUserData(userId);
+  function saveUserData(user: SessionUser){
+    setUserData(user);
+    setAuthChecked(true);
   }
 
   useEffect(() => {
-    if (!localStorage.getItem('access_token')) {
-      return;
-    }
+    const clearSession = () => {
+      setUserData(null);
+      setAuthChecked(true);
+    };
+    setUnauthorizedHandler(clearSession);
+    authApi.me()
+      .then(({ data }) => setUserData(data))
+      .catch(() => setUserData(null))
+      .finally(() => setAuthChecked(true));
 
-    axios.get('/api/v1/users/me', { withCredentials: true })
-      .then(({ data }) => {
-        localStorage.setItem('id', String(data.id));
-        localStorage.setItem('user_name', data.username);
-        localStorage.setItem('email', data.email);
-        saveUserData();
-      })
-      .catch(() => {
-        deleteUserData(false);
-      });
+    return () => setUnauthorizedHandler(null);
   },[])
 
-  function deleteUserData(callBackend = true){
+  async function deleteUserData(callBackend = true){
     if (callBackend) {
-      axios.get('/api/v1/users/logout', { withCredentials: true }).catch(() => undefined);
+      await authApi.logout().catch(() => undefined);
     }
     setUserData(null);
-    localStorage.removeItem('id');
-    localStorage.removeItem('access_token');
-    localStorage.removeItem('refresh_token');
+    setAuthChecked(true);
   }
  
   return <>
