@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import CartItemView from './CartItemView';
 import { CartItem, cartContext } from '../../Context/CartContext/CartContext'
 
-export default function Cart({changeHref}) {
+export default function Cart({ changeHref }: { changeHref: (value: string) => void }) {
 
   const [totalCartPrice, setTotalCartPrice] = useState(0)
 
@@ -27,11 +27,15 @@ export default function Cart({changeHref}) {
         <h6 className='text-main'>Total Cart Price: {totalCartPrice}</h6>
       </div>
       {cartItems.map((product: CartItem, i: number) => <CartItemView key={product.id} {...product} />)}
-      <Link to = {`/onlinepay`}>
-        <button className='btn bg-main text-white mx-3'><i className="fa-brands fa-cc-visa px-1"></i>Online Pay</button>
+      <Link to='/onlinepay'>
+        <button className='btn bg-main text-white mx-3'>
+          <i className='fa-brands fa-cc-visa px-1'></i>Online Pay
+        </button>
       </Link>
-      <Link to = {`/cashorder`}>
-        <button className='btn bg-main text-white'><i className="fa-solid fa-money-bill px-1"></i>Cash order</button>
+      <Link to='/cashorder'>
+        <button className='btn bg-main text-white'>
+          <i className='fa-solid fa-money-bill px-1'></i>Cash order
+        </button>
       </Link>
     </div>:<div className='d-flex justify-content-center align-items-center  p-5'>
       <div className='text-center text-main not-availbale '>

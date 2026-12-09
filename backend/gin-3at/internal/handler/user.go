@@ -138,17 +138,44 @@ func (user *UserHandler) LogoutUser(c *gin.Context) {
 // @Failure 500 {object} dto.APIResponse "Failed to reset password"
 // @Router /user/reset-password [post]
 func (user *UserHandler) ResetPassword(c *gin.Context) {
+	userIDValue, ok := c.Get("userID")
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		return
+	}
+	userID, ok := userIDValue.(int)
+	if !ok || userID <= 0 {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid session"})
+		return
+	}
+
 	var resetReq dto.ResetPasswordReq
 	if err := c.ShouldBindJSON(&resetReq); err != nil {
-		c.JSON(400, gin.H{"error": "Invalid request parameters"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request parameters"})
 		return
 	}
 
-	err := user.Service.ResetPassword(resetReq.Username, resetReq.NewPassword)
+	currentUser, err := user.Service.GetByID(userID)
+	if err != nil || currentUser == nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		return
+	}
+
+	if currentUser.Username != resetReq.Username {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Forbidden"})
+		return
+	}
+
+	if _, err := user.Service.Login(currentUser.Username, resetReq.OldPassword); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid old password"})
+		return
+	}
+
+	err = user.Service.ResetPassword(currentUser.Username, resetReq.NewPassword)
 	if err != nil {
-		c.JSON(500, gin.H{"error": "Failed to reset password"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to reset password"})
 		return
 	}
 
-	c.JSON(200, gin.H{"message": "Password reset successfully"})
+	c.JSON(http.StatusOK, gin.H{"message": "Password reset successfully"})
 }

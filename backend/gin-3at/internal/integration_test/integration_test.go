@@ -2,6 +2,7 @@ package test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/n3xtchen/gin-3at/internal/dao"
 	"github.com/n3xtchen/gin-3at/internal/handler"
+	"github.com/n3xtchen/gin-3at/internal/infrastructure/payment"
 	"github.com/n3xtchen/gin-3at/internal/pkg"
 	"github.com/n3xtchen/gin-3at/internal/router"
 	"github.com/n3xtchen/gin-3at/internal/seed"
@@ -25,10 +27,55 @@ import (
 
 // DB is the global database client
 var (
-	db          *gorm.DB
-	r           *gin.Engine
-	loginCookie []*http.Cookie
+	db             *gorm.DB
+	r              *gin.Engine
+	loginCookie    []*http.Cookie
+	paymentGateway = &testPaymentGateway{configured: true}
 )
+
+type testPaymentGateway struct {
+	configured bool
+	nextID     int
+	canceled   []string
+}
+
+func (g *testPaymentGateway) IsConfigured() bool {
+	return g.configured
+}
+
+func (g *testPaymentGateway) CreatePaymentIntent(_ context.Context, _ int64, _ string, orderID int, _ string) (*service.PaymentIntentResult, error) {
+	if !g.configured {
+		return nil, service.ErrPaymentNotConfigured
+	}
+	g.nextID++
+	id := "pi_test_" + string(rune('0'+g.nextID)) + "_" + string(rune('0'+(orderID%10)))
+	return &service.PaymentIntentResult{
+		ID:           id,
+		ClientSecret: id + "_secret_test",
+	}, nil
+}
+
+func (g *testPaymentGateway) CancelPaymentIntent(_ context.Context, paymentIntentID string) error {
+	if !g.configured {
+		return service.ErrPaymentNotConfigured
+	}
+	g.canceled = append(g.canceled, paymentIntentID)
+	return nil
+}
+
+func (g *testPaymentGateway) ParseWebhookEvent(payload []byte, signature string) (*service.WebhookEvent, error) {
+	if !g.configured {
+		return nil, service.ErrPaymentNotConfigured
+	}
+	if signature != "valid-test-sig" {
+		return nil, payment.ErrInvalidWebhookSignature
+	}
+	var ev service.WebhookEvent
+	if err := json.Unmarshal(payload, &ev); err != nil {
+		return nil, payment.ErrInvalidWebhookSignature
+	}
+	return &ev, nil
+}
 
 func loginAndGetCookie(username, password string) []*http.Cookie {
 	loginData := map[string]string{
@@ -73,6 +120,7 @@ func setupTestServer() *gin.Engine {
 	productService := service.NewProductService(productRepository)
 	cartService := service.NewCartService(cartRepository, productRepository)
 	favoriteService := service.NewFavoriteService(favoriteRepository, productRepository)
+	paymentService := service.NewPaymentService(db, paymentGateway, "usd")
 
 	// handler
 	orderHandler := handler.NewOrderHandler(orderService)
@@ -81,8 +129,9 @@ func setupTestServer() *gin.Engine {
 	productHandler := handler.NewProductHandler(productService)
 	cartHandler := handler.NewCartHandler(cartService)
 	favoriteHandler := handler.NewFavoriteHandler(favoriteService)
+	paymentHandler := handler.NewPaymentHandler(paymentService)
 
-	r := router.SetupRouter(sessionInitor.MiddleWares(), userHandler, orderHandler, categoryHandler, productHandler, cartHandler, favoriteHandler)
+	r := router.SetupRouter(sessionInitor.MiddleWares(), userHandler, orderHandler, categoryHandler, productHandler, cartHandler, favoriteHandler, paymentHandler)
 
 	return r
 }

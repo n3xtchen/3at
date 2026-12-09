@@ -1,7 +1,10 @@
 package config
 
 import (
+	"bufio"
 	"log"
+	"os"
+	"strings"
 
 	"github.com/caarlos0/env/v11"
 )
@@ -12,6 +15,13 @@ type Config struct {
 	Secret string `env:"APP_SECRET"`
 	MySQL  MySQLConfig
 	Redis  RedisConfig
+	Stripe StripeConfig
+}
+
+type StripeConfig struct {
+	SecretKey     string `env:"STRIPE_SECRET_KEY"`
+	WebhookSecret string `env:"STRIPE_WEBHOOK_SECRET"`
+	Currency      string `env:"STRIPE_CURRENCY" envDefault:"usd"`
 }
 
 type MySQLConfig struct {
@@ -30,10 +40,52 @@ type RedisConfig struct {
 }
 
 func InitConfig() *Config {
+	if err := loadDotEnv(".env"); err != nil {
+		log.Printf("warning: failed to load .env: %v", err)
+	}
+
 	var conf Config
 	if err := env.Parse(&conf); err != nil {
 		log.Fatal("MySQL config parse error:", err)
 	}
 
 	return &conf
+}
+
+// loadDotEnv loads KEY=VALUE pairs from path into process env without
+// overriding variables already set in the environment.
+func loadDotEnv(path string) error {
+	file, err := os.Open(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	defer file.Close()
+
+	scanner := bufio.NewScanner(file)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		line = strings.TrimPrefix(line, "export ")
+		idx := strings.IndexByte(line, '=')
+		if idx <= 0 {
+			continue
+		}
+		key := strings.TrimSpace(line[:idx])
+		if key == "" {
+			continue
+		}
+		val := strings.TrimSpace(line[idx+1:])
+		if len(val) >= 2 && ((val[0] == '"' && val[len(val)-1] == '"') || (val[0] == '\'' && val[len(val)-1] == '\'')) {
+			val = val[1 : len(val)-1]
+		}
+		if _, exists := os.LookupEnv(key); !exists {
+			_ = os.Setenv(key, val)
+		}
+	}
+	return scanner.Err()
 }

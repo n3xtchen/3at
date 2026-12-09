@@ -1,8 +1,8 @@
 # 3at 前后端整改与延续开发设计
 
 > 记录日期：2026-07-19
-> 最近更新：2026-07-19
-> 当前阶段：阶段一、阶段二、订单安全整改和统一 API Client 已完成；在线支付留在后续阶段
+> 最近更新：2026-12-09
+> 当前阶段：阶段一、阶段二、订单安全整改、统一 API Client 与阶段三在线支付（PaymentIntent + Webhook）已完成
 > 适用仓库：当前仓库根目录的 React 前端 + `backend/gin-3at/` Gin 后端
 
 ## 1. 目标和范围
@@ -65,11 +65,11 @@
 - 前端 TypeScript、测试环境、Context 基础类型和异常提示已整理。
 - 后端 `go test ./...`、前端 `npm run typecheck`、`npm run test:run` 和 `npm run build` 均已通过。
 - 阶段二新增集成测试覆盖购物车未登录、创建、重复加入、更新、删除、跨用户访问，以及收藏夹重复收藏和删除。
+- 阶段三在线支付已完成：`stripe-go` 网关与 Mock 网关、Order `payment_intent_id` 字段、`POST /api/v1/payments/create-intent`、`POST /api/v1/payments/:id/cancel`、`POST /api/v1/webhooks/stripe`（签名校验与幂等状态同步）。
+- 前端已新增 `src/api/payments.ts`，并完成 `OnlinePay.tsx` 两步流程改造及 `OrderDetails.tsx` 订单详情查询与状态刷新。
 
 ### 当前明确未完成
 
-- 在线支付 PaymentIntent、Webhook 和支付状态同步。
-- 在线支付 PaymentIntent、Webhook 和支付状态同步。
 - 逐步恢复 `noImplicitAny: true`，继续清理 Context 和组件中的历史 `any`。
 - 页面级动态加载和大 Bundle 优化。
 

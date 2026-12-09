@@ -22,9 +22,10 @@ type Order struct {
 	Items       []OrderItem // 订单项
 	AddressID   int         // 收货地址ID
 	Address     Address     // 收货地址
-	Amount      float64     // 总金额
-	Status      OrderStatus // 订单状态
-	Remark      string      // 备注
+	Amount          float64     // 总金额
+	Status          OrderStatus // 订单状态
+	PaymentIntentID string      // Stripe PaymentIntent ID
+	Remark          string      // 备注
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 	PaidAt      *time.Time
