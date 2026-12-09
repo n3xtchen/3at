@@ -11,6 +11,7 @@ type User struct {
 	Username string `gorm:"type:varchar(20) not null;unique"` // 用户名
 	Password string `gorm:"type:varchar(255) not null"`       // 密码
 	Email    string `gorm:"type:varchar(50) not null;unique"` // 邮箱
+	IsGuest  bool   `gorm:"not null;default:false"`           // 是否为访客账号
 }
 
 func FromEntityUser(entity *e.User) *User {
@@ -19,6 +20,7 @@ func FromEntityUser(entity *e.User) *User {
 		Username: entity.Username,
 		Password: entity.Password,
 		Email:    entity.Email,
+		IsGuest:  entity.IsGuest,
 	}
 }
 
@@ -28,5 +30,6 @@ func (model User) ToEntity() e.User {
 		Username: model.Username,
 		Password: model.Password,
 		Email:    model.Email,
+		IsGuest:  model.IsGuest,
 	}
 }

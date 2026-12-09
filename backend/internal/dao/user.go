@@ -62,10 +62,11 @@ func (repo *UserDao) ResetPassword(user *entity.User, newPassword string) error 
 
 // FindBy checks if a user exists by username or email.
 func (repo *UserDao) FindBy(usernameOrEmail string) (*entity.User, error) {
-	var user entity.User
-	if err := repo.db.Where("username = ? OR email = ?", usernameOrEmail, usernameOrEmail).First(&user).Error; err != nil {
+	var userModel m.User
+	if err := repo.db.Where("username = ? OR email = ?", usernameOrEmail, usernameOrEmail).First(&userModel).Error; err != nil {
 		return nil, err
 	}
+	user := userModel.ToEntity()
 	return &user, nil
 }
 
@@ -86,4 +87,91 @@ func (repo *UserDao) CheckPassword(user *entity.User, password string) (bool, er
 		return false, err
 	}
 	return true, nil
+}
+
+// UpgradeGuest converts a guest user account into a registered user account.
+func (repo *UserDao) UpgradeGuest(guestID int, username, email, password string) (*entity.User, error) {
+	var upgraded entity.User
+	err := repo.db.Transaction(func(tx *gorm.DB) error {
+		var userModel m.User
+		if err := tx.First(&userModel, guestID).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&userModel).Updates(map[string]interface{}{
+			"username": username,
+			"email":    email,
+			"password": password,
+			"is_guest": false,
+		}).Error; err != nil {
+			return err
+		}
+		if err := tx.First(&userModel, guestID).Error; err != nil {
+			return err
+		}
+		upgraded = userModel.ToEntity()
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &upgraded, nil
+}
+
+// MergeGuestToUser transfers guest cart items, addresses, and orders to a target registered user.
+func (repo *UserDao) MergeGuestToUser(guestID, targetUserID int) error {
+	if guestID <= 0 || targetUserID <= 0 || guestID == targetUserID {
+		return nil
+	}
+
+	return repo.db.Transaction(func(tx *gorm.DB) error {
+		var guestUser m.User
+		if err := tx.First(&guestUser, guestID).Error; err != nil {
+			if err == gorm.ErrRecordNotFound {
+				return nil
+			}
+			return err
+		}
+		if !guestUser.IsGuest {
+			return nil
+		}
+
+		var guestItems []m.CartItem
+		if err := tx.Where("user_id = ?", guestID).Find(&guestItems).Error; err != nil {
+			return err
+		}
+		for _, guestItem := range guestItems {
+			var existing m.CartItem
+			err := tx.Where("user_id = ? AND product_id = ?", targetUserID, guestItem.ProductID).First(&existing).Error
+			if err == nil {
+				newQty := existing.Quantity + guestItem.Quantity
+				var product m.Product
+				if pErr := tx.First(&product, guestItem.ProductID).Error; pErr == nil && product.Stock > 0 && newQty > product.Stock {
+					newQty = product.Stock
+				}
+				if err := tx.Model(&existing).Update("quantity", newQty).Error; err != nil {
+					return err
+				}
+				if err := tx.Unscoped().Delete(&guestItem).Error; err != nil {
+					return err
+				}
+			} else if err == gorm.ErrRecordNotFound {
+				if err := tx.Model(&guestItem).Update("user_id", uint(targetUserID)).Error; err != nil {
+					return err
+				}
+			} else {
+				return err
+			}
+		}
+
+		if err := tx.Model(&m.Address{}).Where("user_id = ?", guestID).Update("user_id", targetUserID).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&m.Order{}).Where("buyer_id = ?", guestID).Update("buyer_id", uint(targetUserID)).Error; err != nil {
+			return err
+		}
+		if err := tx.Delete(&guestUser).Error; err != nil {
+			return err
+		}
+		return nil
+	})
 }

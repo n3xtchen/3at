@@ -19,6 +19,7 @@ import CashOrder from './pages/CashOrder/CashOrder';
 import OnlinePay from './pages/OnlinePay/OnlinePay';
 import AllOrders from './pages/AllOrders/AllOrders';
 import OrderDetails from './pages/OrderDetails/OrderDetails';
+import UpgradeAccount from './pages/UpgradeAccount/UpgradeAccount';
 
 import { UserContextProvider } from './contexts/UserContext';
 import { ProductContextProvider } from './contexts/ProductContext';
@@ -40,18 +41,19 @@ function App() {
       {index:true , element: <Home  changeHref={changeHref}/>},
       {path:"login" , element:<Login changeHref={changeHref} saveUserData = {saveUserData}/>},
       {path:"register" , element:< Register changeHref={changeHref}/>},
+      {path:"upgrade" , element:<UpgradeAccount changeHref={changeHref} userData={userData} saveUserData={saveUserData}/>},
 
-      {path:"cart" , element:<ProtectedRoute isAuthenticated={Boolean(userData)} isChecking={!authChecked}><Cart changeHref={changeHref}/></ProtectedRoute>},
-      {path:"categories" , element:<ProtectedRoute isAuthenticated={Boolean(userData)} isChecking={!authChecked}><Categories changeHref={changeHref}/></ProtectedRoute>},
-      {path:"products" , element:<ProtectedRoute isAuthenticated={Boolean(userData)} isChecking={!authChecked}><Products changeHref={changeHref}/></ProtectedRoute>},
+      {path:"cart" , element:<Cart changeHref={changeHref}/>},
+      {path:"categories" , element:<Categories changeHref={changeHref}/>},
+      {path:"products" , element:<Products changeHref={changeHref}/>},
 
-      {path:"allorders" , element:<ProtectedRoute isAuthenticated={Boolean(userData)} isChecking={!authChecked}><AllOrders changeHref={changeHref}/></ProtectedRoute>},
-      {path:"productDetails/:id" , element:<ProtectedRoute isAuthenticated={Boolean(userData)} isChecking={!authChecked}><ProductDetails/></ProtectedRoute>},
-      {path:"categoryproducts/:id" , element:<ProtectedRoute isAuthenticated={Boolean(userData)} isChecking={!authChecked}><CategoryProducts/></ProtectedRoute>},
-      {path:"orderdetails/:id" , element:<ProtectedRoute isAuthenticated={Boolean(userData)} isChecking={!authChecked}><OrderDetails/></ProtectedRoute>},
-      {path:"wishlist" , element:<ProtectedRoute isAuthenticated={Boolean(userData)} isChecking={!authChecked}><WishList changeHref={changeHref}/></ProtectedRoute>},
-      {path:"onlinepay" , element:<ProtectedRoute isAuthenticated={Boolean(userData)} isChecking={!authChecked}><OnlinePay/></ProtectedRoute>},
-      {path:"cashorder" , element:<ProtectedRoute isAuthenticated={Boolean(userData)} isChecking={!authChecked}><CashOrder/></ProtectedRoute>},
+      {path:"allorders" , element:<AllOrders changeHref={changeHref}/>},
+      {path:"productDetails/:id" , element:<ProductDetails/>},
+      {path:"categoryproducts/:id" , element:<CategoryProducts/>},
+      {path:"orderdetails/:id" , element:<OrderDetails/>},
+      {path:"wishlist" , element:<ProtectedRoute isAuthenticated={Boolean(userData && !userData.is_guest)} isChecking={!authChecked}><WishList changeHref={changeHref}/></ProtectedRoute>},
+      {path:"onlinepay" , element:<OnlinePay/>},
+      {path:"cashorder" , element:<CashOrder/>},
     ]}
   ])
 
@@ -85,7 +87,7 @@ function App() {
   return <>
     <UserContextProvider>
       <ProductContextProvider>
-        <CartContextProvider userData={userData}>
+        <CartContextProvider userData={userData} onGuestSession={saveUserData}>
           <WishListContextProvider userData={userData}>
             <Toaster/>
             <RouterProvider router={routers} />

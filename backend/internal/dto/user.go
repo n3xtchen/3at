@@ -32,10 +32,18 @@ type ResetPasswordReq struct {
 	NewPassword string `json:"new_password" binding:"required,min=6,max=20"` // New Password of the User
 }
 
+// UpgradeGuestReq represents the request payload for upgrading a guest account to a registered user.
+type UpgradeGuestReq struct {
+	Username string `json:"username" binding:"required,min=3,max=20"`
+	Password string `json:"password" binding:"required,min=6,max=20"`
+	Email    string `json:"email" binding:"required,email"`
+}
+
 type LoginUserRes struct {
 	ID       int    `json:"id"`
 	Username string `json:"username"`
 	Email    string `json:"email"`
+	IsGuest  bool   `json:"is_guest,omitempty"`
 }
 
 func ToLoginUserRes(user *e.User) LoginUserRes {
@@ -43,5 +51,6 @@ func ToLoginUserRes(user *e.User) LoginUserRes {
 		ID:       user.ID,
 		Username: user.Username,
 		Email:    user.Email,
+		IsGuest:  user.IsGuest,
 	}
 }

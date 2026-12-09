@@ -42,7 +42,7 @@ export function WishListContextProvider({ children, userData }: { children: Reac
   const [likedProducts, setLikedProducts] = useState<number[]>([]);
 
   async function getLoggedUserWishList() {
-    if (!userData) {
+    if (!userData || userData.is_guest) {
       setWishItems([]);
       setLikedProducts([]);
       setNumOfWishListItems(0);
@@ -62,6 +62,9 @@ export function WishListContextProvider({ children, userData }: { children: Reac
   }
 
   async function addToWishList(product_id: number) {
+    if (!userData || userData.is_guest) {
+      throw new Error("Please log in with a registered account to use wishlist");
+    }
     const response = await favoritesApi.add(product_id);
     setLikedProducts((ids) => ids.includes(product_id) ? ids : ids.concat(product_id));
     await getLoggedUserWishList();
@@ -69,6 +72,9 @@ export function WishListContextProvider({ children, userData }: { children: Reac
   }
 
   async function deleteFromWishList(product_id: number) {
+    if (!userData || userData.is_guest) {
+      throw new Error("Please log in with a registered account to use wishlist");
+    }
     const response = await favoritesApi.remove(product_id);
     setLikedProducts((ids) => ids.filter((id) => id !== product_id));
     await getLoggedUserWishList();
@@ -76,7 +82,7 @@ export function WishListContextProvider({ children, userData }: { children: Reac
   }
 
   useEffect(() => {
-    if (!userData) {
+    if (!userData || userData.is_guest) {
       setWishItems([]);
       setLikedProducts([]);
       setNumOfWishListItems(0);

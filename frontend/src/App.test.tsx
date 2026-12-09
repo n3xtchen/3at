@@ -20,10 +20,12 @@ vi.mock('axios', () => {
 });
 
 describe('App', () => {
-  it('renders public navigation after the session check', async () => {
+  it('renders public navigation including products, categories, cart, login, and register', async () => {
     render(<App />);
 
     await waitFor(() => {
+      expect(screen.getByRole('link', { name: 'Products' })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Categories' })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Login' })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Register' })).toBeInTheDocument();
     });

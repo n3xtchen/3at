@@ -12,6 +12,38 @@ import (
 
 // MockUserService is a mock implementation of the UserService interface for testing purposes.
 type MockUserService struct {
+	mergedGuestID  int
+	mergedTargetID int
+}
+
+func (m *MockUserService) CreateGuest() (*e.User, error) {
+	return &e.User{
+		ID:       99,
+		Username: "g_abc123def456",
+		Email:    "g_abc123def456@guest.local",
+		IsGuest:  true,
+	}, nil
+}
+
+func (m *MockUserService) UpgradeGuest(guestID int, username, email, password string) (*e.User, error) {
+	if guestID != 99 {
+		return nil, service.ErrNotGuestAccount
+	}
+	if username == "taken" {
+		return nil, service.ErrUserAlreadyExists
+	}
+	return &e.User{
+		ID:       guestID,
+		Username: username,
+		Email:    email,
+		IsGuest:  false,
+	}, nil
+}
+
+func (m *MockUserService) MergeGuestToUser(guestID, targetUserID int) error {
+	m.mergedGuestID = guestID
+	m.mergedTargetID = targetUserID
+	return nil
 }
 
 func (m *MockUserService) Register(user *e.User) error {
@@ -196,4 +228,90 @@ func TestUserHandler_ResetPassword(t *testing.T) {
 			t.Fatalf("expected 200, got %d (%s)", w.Code, w.Body.String())
 		}
 	})
+}
+
+func TestUserHandler_CreateGuest(t *testing.T) {
+	userHandler := NewUserHandler(&MockUserService{})
+
+	w := httptest.NewRecorder()
+	ctx := GetTestGinContextWithSession(w)
+	userHandler.CreateGuest(ctx)
+
+	if w.Code != 201 {
+		t.Fatalf("expected 201, got %d (%s)", w.Code, w.Body.String())
+	}
+	expected := `{"message":"Guest session created","user":{"id":99,"username":"g_abc123def456","email":"g_abc123def456@guest.local","is_guest":true}}`
+	if w.Body.String() != expected {
+		t.Fatalf("expected %s, got %s", expected, w.Body.String())
+	}
+}
+
+func TestUserHandler_UpgradeGuest(t *testing.T) {
+	userHandler := NewUserHandler(&MockUserService{})
+
+	t.Run("upgrades guest account successfully", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		ctx := GetTestGinContextWithSession(w)
+		ctx.Set("userID", 99)
+		MockJsonPost(ctx, map[string]interface{}{
+			"username": "newmember",
+			"email":    "newmember@example.com",
+			"password": "password123",
+		})
+		userHandler.UpgradeGuest(ctx)
+
+		if w.Code != 200 {
+			t.Fatalf("expected 200, got %d (%s)", w.Code, w.Body.String())
+		}
+		expected := `{"message":"Account upgraded successfully","user":{"id":99,"username":"newmember","email":"newmember@example.com"}}`
+		if w.Body.String() != expected {
+			t.Fatalf("expected %s, got %s", expected, w.Body.String())
+		}
+	})
+
+	t.Run("duplicate username returns 409", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		ctx := GetTestGinContextWithSession(w)
+		ctx.Set("userID", 99)
+		MockJsonPost(ctx, map[string]interface{}{
+			"username": "taken",
+			"email":    "taken@example.com",
+			"password": "password123",
+		})
+		userHandler.UpgradeGuest(ctx)
+
+		if w.Code != 409 {
+			t.Fatalf("expected 409, got %d (%s)", w.Code, w.Body.String())
+		}
+	})
+}
+
+func TestUserHandler_LoginMergesGuestSession(t *testing.T) {
+	mockSvc := &MockUserService{}
+	userHandler := NewUserHandler(mockSvc)
+
+	w := httptest.NewRecorder()
+	ctx := GetTestGinContextWithSession(w)
+	session := sessions.Default(ctx)
+	session.Set("userID", 99)
+	session.Set("isGuest", true)
+	if err := session.Save(); err != nil {
+		t.Fatalf("failed to save guest session: %v", err)
+	}
+
+	MockJsonPost(ctx, map[string]interface{}{
+		"username": "testuser",
+		"password": "password123",
+	})
+	userHandler.LoginUser(ctx)
+
+	if w.Code != 200 {
+		t.Fatalf("expected 200, got %d (%s)", w.Code, w.Body.String())
+	}
+	if mockSvc.mergedGuestID != 99 {
+		t.Fatalf("expected MergeGuestToUser to be called with guestID 99, got %d", mockSvc.mergedGuestID)
+	}
+	if isGuest, _ := sessions.Default(ctx).Get("isGuest").(bool); isGuest {
+		t.Fatalf("expected session isGuest to be false after login")
+	}
 }
