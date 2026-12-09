@@ -36,13 +36,12 @@ func NewOrderHandler(orderService service.OrderService) *OrderHandler {
 // @Failure 500 {object} dto.APIResponse "Inyernal server error"
 // @Router /orders [post]
 func (order *OrderHandler) List(c *gin.Context) {
-	userID, ok := c.Get("userID")
+	userID, ok := currentOrderUserID(c)
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
 		return
 	}
 
-	orders, err := order.OrderService.ListOrdersByBuyerID(userID.(int))
+	orders, err := order.OrderService.ListOrdersByBuyerID(userID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, dto.APIResponse{Code: dto.CodeUnknownError, Message: "Failed to retrieve orders"})
 		return
@@ -55,6 +54,11 @@ func (order *OrderHandler) List(c *gin.Context) {
 }
 
 func (order *OrderHandler) Detail(c *gin.Context) {
+	userID, ok := currentOrderUserID(c)
+	if !ok {
+		return
+	}
+
 	orderID, err := strconv.Atoi(c.Param("id"))
 	if err != nil || orderID <= 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid order ID"})
@@ -66,12 +70,25 @@ func (order *OrderHandler) Detail(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Order not found"})
 		return
 	}
-	userID, _ := c.Get("userID")
-	if result.BuyerID != userID.(int) {
+	if result.BuyerID != userID {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Order not found"})
 		return
 	}
 	c.JSON(http.StatusOK, dto.ToOrderRes(result))
+}
+
+func currentOrderUserID(c *gin.Context) (int, bool) {
+	userIDValue, ok := c.Get("userID")
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		return 0, false
+	}
+	userID, ok := userIDValue.(int)
+	if !ok || userID <= 0 {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid session"})
+		return 0, false
+	}
+	return userID, true
 }
 
 // Save handles the creation of a new order.

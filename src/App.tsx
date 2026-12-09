@@ -48,7 +48,7 @@ function App() {
       {path:"allorders" , element:<ProtectedRoute isAuthenticated={Boolean(userData)} isChecking={!authChecked}><AllOrders changeHref={changeHref}/></ProtectedRoute>},
       {path:"productDetails/:id" , element:<ProtectedRoute isAuthenticated={Boolean(userData)} isChecking={!authChecked}><ProductDetails/></ProtectedRoute>},
       {path:"categoryproducts/:id" , element:<ProtectedRoute isAuthenticated={Boolean(userData)} isChecking={!authChecked}><CategoryProducts/></ProtectedRoute>},
-      {path:"orderdetails/:index" , element:<ProtectedRoute isAuthenticated={Boolean(userData)} isChecking={!authChecked}><OrderDetails/></ProtectedRoute>},
+      {path:"orderdetails/:id" , element:<ProtectedRoute isAuthenticated={Boolean(userData)} isChecking={!authChecked}><OrderDetails/></ProtectedRoute>},
       {path:"wishlist" , element:<ProtectedRoute isAuthenticated={Boolean(userData)} isChecking={!authChecked}><WishList changeHref={changeHref}/></ProtectedRoute>},
       {path:"onlinepay" , element:<ProtectedRoute isAuthenticated={Boolean(userData)} isChecking={!authChecked}><OnlinePay/></ProtectedRoute>},
       {path:"cashorder" , element:<ProtectedRoute isAuthenticated={Boolean(userData)} isChecking={!authChecked}><CashOrder/></ProtectedRoute>},

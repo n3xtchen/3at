@@ -111,3 +111,33 @@ func TestOrderDTO(t *testing.T) {
 		t.Fatalf("Failed to bind JSON: %v", err)
 	}
 }
+
+func TestOrderHandler_InvalidUserIDDoesNotPanic(t *testing.T) {
+	orderHandler := NewOrderHandler(&OrderServiceMock{})
+
+	for _, name := range []string{"missing", "invalid_type"} {
+		t.Run("List_"+name, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			ctx := GetTestGinContext(w)
+			if name == "invalid_type" {
+				ctx.Set("userID", "not-an-int")
+			}
+			orderHandler.List(ctx)
+			if w.Code != http.StatusUnauthorized {
+				t.Fatalf("expected 401, got %d", w.Code)
+			}
+		})
+
+		t.Run("Detail_"+name, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			ctx := GetTestGinContext(w)
+			if name == "invalid_type" {
+				ctx.Set("userID", "not-an-int")
+			}
+			orderHandler.Detail(ctx)
+			if w.Code != http.StatusUnauthorized {
+				t.Fatalf("expected 401, got %d", w.Code)
+			}
+		})
+	}
+}

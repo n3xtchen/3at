@@ -56,9 +56,17 @@
 | `getLoggedUserCart` | 无 | 通过 `GET /api/v1/carts/list` 获取当前用户的持久化购物车。 |
 | `deleteItem` | `id: number` | 通过 `POST /api/v1/carts/delete` 删除当前用户的购物车项。 |
 | `updateItem` | `id: number, num: number` | 通过 `POST /api/v1/carts/update` 更新数量；数量小于等于 0 时删除。 |
-| `payOnline` | 无 | 当前后端尚未提供在线支付接口，调用时会提示不可用。 |
+| `payOnline` | 无 | 已迁移至 `paymentsApi.createIntent` / `paymentsApi.cancel` 两步在线支付流程。 |
 | `cashOrder` | `shippingAddress: {details, phone, city}` | 通过 `POST /api/v1/orders` 下达货到付款订单；前端只提交地址、商品 ID 和数量，价格、金额、库存和购物车清理由后端事务处理。 |
 | `getUserOrders` | 无 | 通过 `GET /api/v1/orders` 获取当前 Session 用户的订单。 |
+
+### 2.1 在线支付接口 (`src/api/payments.ts`)
+
+| 接口 | 方法 | 描述 |
+| :--- | :--- | :--- |
+| `/api/v1/payments/create-intent` | `POST` | 提交收货地址与商品列表，后端重算金额、扣减库存创建待支付订单并生成 Stripe PaymentIntent，返回 `order_id` 与 `client_secret`（未配置 Stripe 密钥时返回 `503`）。 |
+| `/api/v1/payments/:id/cancel` | `POST` | 校验当前登录 `buyer_id` 后取消未支付订单、取消 PaymentIntent 并回滚库存。 |
+| `/api/v1/webhooks/stripe` | `POST` | 公开 Webhook 端点，校验 `Stripe-Signature` 后幂等处理 `payment_intent.succeeded`、`payment_intent.canceled` 与 `payment_intent.payment_failed`。 |
 
 ---
 

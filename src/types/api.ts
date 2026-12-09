@@ -57,3 +57,35 @@ export interface CreateOrderRequest {
     quantity: number;
   }>;
 }
+
+export interface OrderAddressDto {
+  name: string;
+  phone: string;
+  address: string;
+}
+
+export interface OrderItemDto {
+  id: number;
+  product_id: number;
+  product_name: string;
+  quantity: number;
+  price: number;
+  total: number;
+}
+
+export interface OrderDto {
+  id: number;
+  order_number: string;
+  amount: number;
+  status: number;
+  address?: OrderAddressDto;
+  items: OrderItemDto[];
+  created_at?: string;
+}
+
+export interface CreatePaymentIntentResponse {
+  order_id: number;
+  order_number: string;
+  amount: number;
+  client_secret: string;
+}

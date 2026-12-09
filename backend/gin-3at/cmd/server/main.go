@@ -6,6 +6,7 @@ import (
 	conf "github.com/n3xtchen/gin-3at/internal/config"
 	"github.com/n3xtchen/gin-3at/internal/dao"
 	"github.com/n3xtchen/gin-3at/internal/handler"
+	"github.com/n3xtchen/gin-3at/internal/infrastructure/payment"
 	"github.com/n3xtchen/gin-3at/internal/pkg"
 	"github.com/n3xtchen/gin-3at/internal/router"
 	"github.com/n3xtchen/gin-3at/internal/service"
@@ -48,12 +49,14 @@ func main() {
 	favoriteRepository := dao.NewFavoriteDao(db)
 
 	// service
+	paymentGateway := payment.NewStripeGateway(appConf.Stripe.SecretKey, appConf.Stripe.WebhookSecret)
 	userService := service.NewUserService(userRepository)
 	orderService := service.NewOrderService(db, orderRepository)
 	categoryService := service.NewCategoryService(categoryRepository)
 	productService := service.NewProductService(productRepository)
 	cartService := service.NewCartService(cartRepository, productRepository)
 	favoriteService := service.NewFavoriteService(favoriteRepository, productRepository)
+	paymentService := service.NewPaymentService(db, paymentGateway, appConf.Stripe.Currency)
 
 	// handler
 	userHandler := handler.NewUserHandler(userService)
@@ -62,13 +65,14 @@ func main() {
 	productHandler := handler.NewProductHandler(productService)
 	cartHandler := handler.NewCartHandler(cartService)
 	favoriteHandler := handler.NewFavoriteHandler(favoriteService)
+	paymentHandler := handler.NewPaymentHandler(paymentService)
 
 	// session
 	store := cookie.NewStore([]byte(appConf.Secret))
 	session := shared.NewCookieSession("session", store)
 
 	// router
-	r := router.SetupRouter(session.MiddleWares(), userHandler, orderHandler, categoryHandler, productHandler, cartHandler, favoriteHandler)
+	r := router.SetupRouter(session.MiddleWares(), userHandler, orderHandler, categoryHandler, productHandler, cartHandler, favoriteHandler, paymentHandler)
 
 	r.Run(":" + appConf.Port) // 监听并在 0.0.0.0:8080 上启动服务
 }

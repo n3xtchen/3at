@@ -17,8 +17,9 @@ type Order struct {
 	Address     Address `gorm:"foreignKey:AddressID;references:ID"`
 	Amount      float64 `gorm:"not null"`
 	Items       []OrderItem
-	Status      uint   // 1 未支付  2 已支付
-	Remark      string // 备注
+	Status          uint    // 1 未支付  2 已支付
+	PaymentIntentID *string `gorm:"size:128;index"`
+	Remark          string  // 备注
 	PaidAt      *time.Time
 	ShippedAt   *time.Time
 	CompletedAt *time.Time
@@ -31,16 +32,21 @@ func (model Order) ToEntity() e.Order {
 		orderItems[i] = item.ToEntity()
 
 	}
+	var paymentIntentID string
+	if model.PaymentIntentID != nil {
+		paymentIntentID = *model.PaymentIntentID
+	}
 	return e.Order{
-		ID:          int(model.ID),
-		OrderNumber: model.OrderNum,
-		BuyerID:     int(model.BuyerID),
-		AddressID:   int(model.AddressID),
-		Address:     model.Address.ToEntity(), // Address should be set separately
-		Items:       orderItems,
-		Amount:      model.Amount,
-		Status:      e.OrderStatus(model.Status),
-		Remark:      model.Remark,
+		ID:              int(model.ID),
+		OrderNumber:     model.OrderNum,
+		BuyerID:         int(model.BuyerID),
+		AddressID:       int(model.AddressID),
+		Address:         model.Address.ToEntity(), // Address should be set separately
+		Items:           orderItems,
+		Amount:          model.Amount,
+		Status:          e.OrderStatus(model.Status),
+		PaymentIntentID: paymentIntentID,
+		Remark:          model.Remark,
 		CreatedAt:   model.CreatedAt,
 		UpdatedAt:   model.UpdatedAt,
 		PaidAt:      model.PaidAt,
@@ -55,15 +61,21 @@ func FromEntityOrder(entity *e.Order) *Order {
 	// for i, item := range entity.Items {
 	// 	items[i] = FromEntityOrderItem(item)
 	// }
+	var paymentIntentID *string
+	if entity.PaymentIntentID != "" {
+		id := entity.PaymentIntentID
+		paymentIntentID = &id
+	}
 	return &Order{
 		Model:    gorm.Model{ID: uint(entity.ID)},
 		OrderNum: entity.OrderNumber,
 		BuyerID:  uint(entity.BuyerID),
 		// Address:     FromEntityAddress(entity.Address), // Address should be set separately
 		// Items:       items,
-		Amount:      entity.Amount,
-		Status:      uint(entity.Status),
-		Remark:      entity.Remark,
+		Amount:          entity.Amount,
+		Status:          uint(entity.Status),
+		PaymentIntentID: paymentIntentID,
+		Remark:          entity.Remark,
 		PaidAt:      entity.PaidAt,
 		ShippedAt:   entity.ShippedAt,
 		CompletedAt: entity.CompletedAt,

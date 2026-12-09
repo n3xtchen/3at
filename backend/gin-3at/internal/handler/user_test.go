@@ -134,3 +134,66 @@ func TestUserHandler_LogoutUser(t *testing.T) {
 	}
 	t.Log("Response Body:", w.Body.String())
 }
+
+func TestUserHandler_ResetPassword(t *testing.T) {
+	userHandler := NewUserHandler(&MockUserService{})
+
+	t.Run("unauthenticated returns 401", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		ctx := GetTestGinContext(w)
+		MockJsonPost(ctx, map[string]interface{}{
+			"username":     "testuser",
+			"old_password": "password123",
+			"new_password": "newpassword123",
+		})
+		userHandler.ResetPassword(ctx)
+		if w.Code != 401 {
+			t.Fatalf("expected 401, got %d (%s)", w.Code, w.Body.String())
+		}
+	})
+
+	t.Run("mismatched username returns 403", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		ctx := GetTestGinContext(w)
+		ctx.Set("userID", 1)
+		MockJsonPost(ctx, map[string]interface{}{
+			"username":     "otheruser",
+			"old_password": "password123",
+			"new_password": "newpassword123",
+		})
+		userHandler.ResetPassword(ctx)
+		if w.Code != 403 {
+			t.Fatalf("expected 403, got %d (%s)", w.Code, w.Body.String())
+		}
+	})
+
+	t.Run("wrong old password returns 400", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		ctx := GetTestGinContext(w)
+		ctx.Set("userID", 1)
+		MockJsonPost(ctx, map[string]interface{}{
+			"username":     "testuser",
+			"old_password": "wrongpassword",
+			"new_password": "newpassword123",
+		})
+		userHandler.ResetPassword(ctx)
+		if w.Code != 400 {
+			t.Fatalf("expected 400, got %d (%s)", w.Code, w.Body.String())
+		}
+	})
+
+	t.Run("valid request returns 200", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		ctx := GetTestGinContext(w)
+		ctx.Set("userID", 1)
+		MockJsonPost(ctx, map[string]interface{}{
+			"username":     "testuser",
+			"old_password": "password123",
+			"new_password": "newpassword123",
+		})
+		userHandler.ResetPassword(ctx)
+		if w.Code != 200 {
+			t.Fatalf("expected 200, got %d (%s)", w.Code, w.Body.String())
+		}
+	})
+}

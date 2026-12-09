@@ -2,10 +2,11 @@
 import React, { useContext, useEffect, useLayoutEffect, useState } from 'react'
 import { cartContext } from '../../Context/CartContext/CartContext';
 import { Link } from 'react-router-dom';
+import type { OrderDto } from '../../types/api';
 
-export default function AllOrders({changeHref}) {
+export default function AllOrders({changeHref}: {changeHref: (value: string) => void}) {
  
- const [orders, setOrders] = useState<any[] | null>(null)
+ const [orders, setOrders] = useState<OrderDto[] | null>(null)
  let {getUserOrders} =  useContext(cartContext)
 
  useLayoutEffect(()=>{
@@ -36,8 +37,8 @@ orders.length > 0 ?
    </div>
     </div>
 <div className="row mt-5 justify-content-center">
-  {orders.map((order , i)=><div key={i} className='col-lg-3 col-md-4 col-sm-6 col-12'>
-  <Link to = { `/orderdetails/${i}`}>  <div className='order text-center position-relative p-3 '>
+  {orders.map((order , i)=><div key={order.id} className='col-lg-3 col-md-4 col-sm-6 col-12'>
+  <Link to = { `/orderdetails/${order.id}`}>  <div className='order text-center position-relative p-3 '>
       <span className='position-absolute top-0 start-50 bg-white px-2 text-main translate-middle-x fw-bolder'>{i+1}</span>
     <i className="fa-solid fa-box "></i>
     <h2 className='position-absolute top-50 start-50 bg-white px-2 text-main translate-middle'>Order</h2>
