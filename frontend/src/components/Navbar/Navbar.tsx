@@ -21,7 +21,7 @@ export default function Navbar({userData , deleteUserData , hash}) {
           <span className="navbar-toggler-icon"></span>
         </button>
         <div className="collapse navbar-collapse" id="collapsibleNavId">
-          {userData?<ul className="navbar-nav me-auto mt-2 mt-lg-0">
+          <ul className="navbar-nav me-auto mt-2 mt-lg-0">
             {hash=="#/"? <li className="nav-item  " id='home'>
                <Link className="nav-link click" to="/" aria-current="page">Home <span className="visually-hidden">(current)</span></Link>
             </li>: <li className="nav-item " id='home'>
@@ -39,62 +39,74 @@ export default function Navbar({userData , deleteUserData , hash}) {
             </li>: <li className="nav-item" id='categories'>
               <Link className="nav-link" to="categories">Categories</Link>
             </li>}
-            {hash == "#/allorders" ?  <li className="nav-item " id='categories'>
+            {userData && (hash == "#/allorders" ?  <li className="nav-item " id='categories'>
               <Link className="nav-link click" to="allorders">Orders</Link>
             </li>: <li className="nav-item" id='orders'>
               <Link className="nav-link" to="allorders">Orders</Link>
-            </li>}
-          </ul>:""}
+            </li>)}
+          </ul>
 
           <ul className="navbar-nav ms-auto mt-2 mt-lg-0">
-            {userData?<>
-              {numOfCartItems > 0 ? hash == "#/cart" ?   <li className="nav-item d-flex align-items-center px-2">
-                <Link className="nav-link position-relative px-3" to="/cart">
-                  <span className='badge text-white bg-main position-absolute end-0 top-0 '>{numOfCartItems}</span>
-                  <i className='fas fa-regular fa-shopping-cart'></i>
-                </Link>
-                  <span className='ms-1 click'>Cart</span>
-              </li>:  <li className="nav-item d-flex align-items-center px-2">
-                <Link className="nav-link position-relative px-3" to="/cart">
+            {numOfCartItems > 0 ? hash == "#/cart" ?   <li className="nav-item d-flex align-items-center px-2">
+              <Link className="nav-link position-relative px-3" to="/cart">
                 <span className='badge text-white bg-main position-absolute end-0 top-0 '>{numOfCartItems}</span>
                 <i className='fas fa-regular fa-shopping-cart'></i>
-                </Link>
-                <span className='ms-1'>Cart</span>
-              </li>:<li className="nav-item d-flex align-items-center px-2">
-                <Link className="nav-link position-relative px-3" to="/" onClick={()=>toast.error("cart is empty")}>
-                  <span className='badge text-white bg-main position-absolute end-0 top-0 '>{numOfCartItems}</span>
-                  <i className='fas fa-regular fa-shopping-cart'></i>
-                </Link>
-                <span className='ms-1'>Cart</span>
-              </li>}
-              {hash == "#/wishlist" ?<li className="nav-item d-flex align-items-center px-2 " id='wishList'>
-                <Link className="nav-link position-relative px-3" to="wishlist">
-                  <span className='badge text-white bg-danger text-white position-absolute end-0 top-0 '>{numOfWishListItems}</span>
-                  <i className="fa-solid fa-heart text-danger"></i>
-                </Link>
-              </li>
-              : <li className="nav-item d-flex align-items-center px-2 " id='wishList'>
-                <Link className="nav-link position-relative px-3" to="wishlist">
-                  <span className='badge text-white bg-danger text-white position-absolute end-0 top-0 '>{numOfWishListItems}</span>
-                  <i className="fa-solid fa-heart text-danger"></i>
-                </Link>
-              </li>
-              }
-              <li className="nav-item">
-                <Link className="nav-link text-main " to="/" onClick={deleteUserData}>Logout</Link>
-              </li>
-              </>:<>
-              {hash== "#/login" ?   <li className="nav-item">
-              <Link className="nav-link  click" to="login">Login</Link>
-              </li>:  <li className="nav-item">
-                <Link className="nav-link" to="login">Login</Link>
-              </li>}
-              {hash == "#/register"?   <li className="nav-item">
-                <Link className="nav-link  click" to="register">Register</Link>
-              </li>:  <li className="nav-item">
-                <Link className="nav-link " to="register">Register</Link>
-              </li>}
-            </>}
+              </Link>
+                <span className='ms-1 click'>Cart</span>
+            </li>:  <li className="nav-item d-flex align-items-center px-2">
+              <Link className="nav-link position-relative px-3" to="/cart">
+              <span className='badge text-white bg-main position-absolute end-0 top-0 '>{numOfCartItems}</span>
+              <i className='fas fa-regular fa-shopping-cart'></i>
+              </Link>
+              <span className='ms-1'>Cart</span>
+            </li>:<li className="nav-item d-flex align-items-center px-2">
+              <Link className="nav-link position-relative px-3" to="/cart" onClick={()=>toast("Cart is empty")}>
+                <span className='badge text-white bg-main position-absolute end-0 top-0 '>{numOfCartItems}</span>
+                <i className='fas fa-regular fa-shopping-cart'></i>
+              </Link>
+              <span className='ms-1'>Cart</span>
+            </li>}
+
+            {userData ? (
+              <>
+                {!userData.is_guest && (
+                  hash == "#/wishlist" ? <li className="nav-item d-flex align-items-center px-2 " id='wishList'>
+                    <Link className="nav-link position-relative px-3" to="wishlist">
+                      <span className='badge text-white bg-danger text-white position-absolute end-0 top-0 '>{numOfWishListItems}</span>
+                      <i className="fa-solid fa-heart text-danger"></i>
+                    </Link>
+                  </li>
+                  : <li className="nav-item d-flex align-items-center px-2 " id='wishList'>
+                    <Link className="nav-link position-relative px-3" to="wishlist">
+                      <span className='badge text-white bg-danger text-white position-absolute end-0 top-0 '>{numOfWishListItems}</span>
+                      <i className="fa-solid fa-heart text-danger"></i>
+                    </Link>
+                  </li>
+                )}
+                {userData.is_guest && (
+                  <li className="nav-item d-flex align-items-center px-2">
+                    <span className="badge bg-secondary me-2">Guest</span>
+                    <Link className="nav-link text-main fw-bold" to="/upgrade">Upgrade / Bind</Link>
+                  </li>
+                )}
+                <li className="nav-item">
+                  <Link className="nav-link text-main " to="/" onClick={deleteUserData}>Logout</Link>
+                </li>
+              </>
+            ) : (
+              <>
+                {hash== "#/login" ?   <li className="nav-item">
+                <Link className="nav-link  click" to="login">Login</Link>
+                </li>:  <li className="nav-item">
+                  <Link className="nav-link" to="login">Login</Link>
+                </li>}
+                {hash == "#/register"?   <li className="nav-item">
+                  <Link className="nav-link  click" to="register">Register</Link>
+                </li>:  <li className="nav-item">
+                  <Link className="nav-link " to="register">Register</Link>
+                </li>}
+              </>
+            )}
           </ul>
         </div>
       </div>

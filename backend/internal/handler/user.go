@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/gin-contrib/sessions"
@@ -73,7 +74,17 @@ func (user *UserHandler) LoginUser(c *gin.Context) {
 	}
 
 	session := sessions.Default(c)
+	prevUserID, hasPrevUser := session.Get("userID").(int)
+	prevIsGuest, _ := session.Get("isGuest").(bool)
+	if hasPrevUser && prevIsGuest && prevUserID > 0 && prevUserID != userEntity.ID {
+		if err := user.Service.MergeGuestToUser(prevUserID, userEntity.ID); err != nil {
+			c.JSON(500, gin.H{"error": "Failed to bind guest session"})
+			return
+		}
+	}
+
 	session.Set("userID", userEntity.ID)
+	session.Set("isGuest", false)
 	if err := session.Save(); err != nil {
 		c.JSON(500, gin.H{"error": "Failed to save session", "details": err.Error()})
 		return
@@ -118,12 +129,84 @@ func (user *UserHandler) LogoutUser(c *gin.Context) {
 	}
 
 	session.Delete("userID")
+	session.Delete("isGuest")
 	if err := session.Save(); err != nil {
 		c.JSON(500, gin.H{"error": "Failed to save session", "details": err.Error()})
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "User logged out successfully"})
+}
+
+// CreateGuest initializes or returns the current guest session.
+func (user *UserHandler) CreateGuest(c *gin.Context) {
+	session := sessions.Default(c)
+	if existingID, ok := session.Get("userID").(int); ok && existingID > 0 {
+		if existingUser, err := user.Service.GetByID(existingID); err == nil && existingUser != nil {
+			c.JSON(http.StatusOK, gin.H{"message": "Session active", "user": dto.ToLoginUserRes(existingUser)})
+			return
+		}
+	}
+
+	guest, err := user.Service.CreateGuest()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create guest session"})
+		return
+	}
+
+	session.Set("userID", guest.ID)
+	session.Set("isGuest", true)
+	if err := session.Save(); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save guest session"})
+		return
+	}
+
+	c.JSON(http.StatusCreated, gin.H{"message": "Guest session created", "user": dto.ToLoginUserRes(guest)})
+}
+
+// UpgradeGuest converts the current guest account into a registered user account.
+func (user *UserHandler) UpgradeGuest(c *gin.Context) {
+	userIDValue, ok := c.Get("userID")
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		return
+	}
+	userID, ok := userIDValue.(int)
+	if !ok || userID <= 0 {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid session"})
+		return
+	}
+
+	var req dto.UpgradeGuestReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request parameters"})
+		return
+	}
+
+	upgraded, err := user.Service.UpgradeGuest(userID, req.Username, req.Email, req.Password)
+	if err != nil {
+		switch {
+		case errors.Is(err, service.ErrUserAlreadyExists):
+			c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+		case errors.Is(err, service.ErrUserNotFound):
+			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+		case errors.Is(err, service.ErrNotGuestAccount):
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		default:
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to upgrade guest account"})
+		}
+		return
+	}
+
+	session := sessions.Default(c)
+	session.Set("userID", upgraded.ID)
+	session.Set("isGuest", false)
+	if err := session.Save(); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update session"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "Account upgraded successfully", "user": dto.ToLoginUserRes(upgraded)})
 }
 
 // ResetPassword handles user password reset requests.

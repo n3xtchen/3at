@@ -1,4 +1,5 @@
 import { createContext, ReactNode, useEffect, useState } from "react";
+import { authApi } from "../api/auth";
 import { cartApi } from "../api/cart";
 import { ordersApi } from "../api/orders";
 import type { SessionUser } from "../types/api";
@@ -47,20 +48,38 @@ function parseCartResponse(payload: any): CartResponse {
   };
 }
 
-export function CartContextProvider({ children, userData }: { children: ReactNode; userData: SessionUser | null }) {
+export function CartContextProvider({
+  children,
+  userData,
+  onGuestSession,
+}: {
+  children: ReactNode;
+  userData: SessionUser | null;
+  onGuestSession?: (user: SessionUser) => void;
+}) {
   const [url] = useState(window.location.origin);
   const [numOfCartItems, setNumOfCartItems] = useState(0);
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [cartId] = useState<number | null>(null);
 
+  async function ensureSession(): Promise<SessionUser> {
+    if (userData) {
+      return userData;
+    }
+    const { data } = await authApi.guest();
+    onGuestSession?.(data.user);
+    return data.user;
+  }
+
   async function addToCart(productId: number, num = 1) {
+    await ensureSession();
     const response = await cartApi.add(productId, num);
-    await getLoggedUserCart();
+    await getLoggedUserCart(true);
     return response;
   }
 
-  async function getLoggedUserCart() {
-    if (!userData) {
+  async function getLoggedUserCart(forceSession = false) {
+    if (!userData && !forceSession) {
       setCartItems([]);
       setNumOfCartItems(0);
       return null;
@@ -75,7 +94,7 @@ export function CartContextProvider({ children, userData }: { children: ReactNod
 
   async function deleteItem(id: number) {
     const response = await cartApi.remove(id);
-    await getLoggedUserCart();
+    await getLoggedUserCart(true);
     return response;
   }
 
@@ -84,7 +103,7 @@ export function CartContextProvider({ children, userData }: { children: ReactNod
       return deleteItem(id);
     }
     const response = await cartApi.update(id, num);
-    await getLoggedUserCart();
+    await getLoggedUserCart(true);
     return response;
   }
 
@@ -92,19 +111,16 @@ export function CartContextProvider({ children, userData }: { children: ReactNod
     throw new Error("gin-3at 尚未提供在线支付接口");
   }
 
-  async function cashOrder(shippingAddress: { details: string; phone: string; city: string }) {
+  async function cashOrder(shippingAddress: { name?: string; details: string; phone: string; city: string }) {
+    const activeUser = await ensureSession();
     const orderItems = cartItems.map((item) => ({
       product_id: item.product_id,
       quantity: item.num,
     }));
 
-    if (!userData) {
-      throw new Error('Please log in before placing an order');
-    }
-
     return ordersApi.create({
       address: {
-        name: userData.username,
+        name: shippingAddress.name?.trim() || (activeUser.is_guest ? 'Guest' : activeUser.username),
         phone: shippingAddress.phone,
         address: `${shippingAddress.details}, ${shippingAddress.city}`,
       },
@@ -113,6 +129,9 @@ export function CartContextProvider({ children, userData }: { children: ReactNod
   }
 
   async function getUserOrders() {
+    if (!userData) {
+      return { data: [] };
+    }
     return ordersApi.list();
   }
 
@@ -128,7 +147,7 @@ export function CartContextProvider({ children, userData }: { children: ReactNod
   return <cartContext.Provider value={{
     cartItems, setCartItems, numOfCartItems, setNumOfCartItems,
     addToCart, getLoggedUserCart, deleteItem, updateItem,
-    payOnline, cashOrder, getUserOrders, cartId, url,
+    payOnline, cashOrder, getUserOrders, ensureSession, cartId, url,
   }}>
     {children}
   </cartContext.Provider>;

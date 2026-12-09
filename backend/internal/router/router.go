@@ -35,6 +35,7 @@ func SetupRouter(middlewares []gin.HandlerFunc, userHandler *handler.UserHandler
 		v1.POST("/users/register", userHandler.RegisterUser)
 		v1.POST("/users/login", userHandler.LoginUser)
 		v1.GET("/users/logout", userHandler.LogoutUser)
+		v1.POST("/users/guest", userHandler.CreateGuest)
 
 		// Categories
 		v1.GET("/categories/:id", categoryHandler.GetCategoryByID)
@@ -49,31 +50,37 @@ func SetupRouter(middlewares []gin.HandlerFunc, userHandler *handler.UserHandler
 		// Stripe Webhook (public, verified via Stripe-Signature)
 		v1.POST("/webhooks/stripe", paymentHandler.Webhook)
 
+		sessionAuthed := v1.Group("/")
+		sessionAuthed.Use(middleware.GuestOrAuthRequired())
+		{
+			sessionAuthed.GET("/users/me", userHandler.CurrentUser)
+			sessionAuthed.POST("/users/guest/upgrade", userHandler.UpgradeGuest)
+
+			// Carts
+			sessionAuthed.GET("/carts/list", cartHandler.List)
+			sessionAuthed.POST("/carts/create", cartHandler.Add)
+			sessionAuthed.POST("/carts/update", cartHandler.Update)
+			sessionAuthed.POST("/carts/delete", cartHandler.Delete)
+
+			// Orders
+			sessionAuthed.GET("/orders", orderHandler.List)
+			sessionAuthed.GET("/orders/:id", orderHandler.Detail)
+			sessionAuthed.POST("/orders", orderHandler.Save)
+
+			// Payments
+			sessionAuthed.POST("/payments/create-intent", paymentHandler.CreateIntent)
+			sessionAuthed.POST("/payments/:id/cancel", paymentHandler.Cancel)
+		}
+
 		authed := v1.Group("/")
 		authed.Use(middleware.AuthRequired())
 		{
-			authed.GET("/users/me", userHandler.CurrentUser)
 			authed.POST("/user/reset_password", userHandler.ResetPassword)
-
-			// Carts
-			authed.GET("/carts/list", cartHandler.List)
-			authed.POST("/carts/create", cartHandler.Add)
-			authed.POST("/carts/update", cartHandler.Update)
-			authed.POST("/carts/delete", cartHandler.Delete)
 
 			// Favorites
 			authed.GET("/favorites/list", favoriteHandler.List)
 			authed.POST("/favorites/create", favoriteHandler.Add)
 			authed.POST("/favorites/delete", favoriteHandler.Delete)
-
-			// Orders
-			authed.GET("/orders", orderHandler.List)
-			authed.GET("/orders/:id", orderHandler.Detail)
-			authed.POST("/orders", orderHandler.Save)
-
-			// Payments
-			authed.POST("/payments/create-intent", paymentHandler.CreateIntent)
-			authed.POST("/payments/:id/cancel", paymentHandler.Cancel)
 		}
 	}
 

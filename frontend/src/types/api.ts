@@ -2,6 +2,18 @@ export interface SessionUser {
   id: number;
   username: string;
   email: string;
+  is_guest?: boolean;
+}
+
+export interface GuestResponse {
+  message: string;
+  user: SessionUser;
+}
+
+export interface UpgradeGuestRequest {
+  username: string;
+  email: string;
+  password: string;
 }
 
 export interface LoginRequest {

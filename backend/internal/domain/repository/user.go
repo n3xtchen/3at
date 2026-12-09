@@ -23,4 +23,10 @@ type UserRepository interface {
 
 	// CheckUserPassword checks if the provided password matches the user's password.
 	CheckPassword(user *e.User, password string) (bool, error)
+
+	// UpgradeGuest converts a guest user account into a registered user account.
+	UpgradeGuest(guestID int, username, email, password string) (*e.User, error)
+
+	// MergeGuestToUser transfers guest cart items, addresses, and orders to a target registered user.
+	MergeGuestToUser(guestID, targetUserID int) error
 }

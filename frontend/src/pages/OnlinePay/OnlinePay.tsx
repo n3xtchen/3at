@@ -112,7 +112,7 @@ export default function OnlinePay({
 }) {
   const GOOGLE_MAPS_API_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined) || '';
   const navigate = useNavigate();
-  const { cartItems, getLoggedUserCart } = useContext(cartContext);
+  const { cartItems, getLoggedUserCart, ensureSession } = useContext(cartContext);
 
   const [clientSecret, setClientSecret] = useState<string>('');
   const [orderId, setOrderId] = useState<number | null>(null);
@@ -143,6 +143,7 @@ export default function OnlinePay({
 
       setIsCreatingIntent(true);
       try {
+        await ensureSession?.();
         const response = await paymentsApi.createIntent({
           address: {
             name: 'Customer',
