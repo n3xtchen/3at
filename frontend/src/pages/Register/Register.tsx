@@ -1,90 +1,178 @@
-import { useFormik } from 'formik'
-import React, {useContext, useEffect, useLayoutEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom';
-import * as Yup from "yup" ;
+import { useContext, useEffect, useLayoutEffect } from 'react';
+import { useFormik } from 'formik';
+import { Link, useNavigate } from 'react-router-dom';
+import * as Yup from 'yup';
 import { userContext } from '../../contexts/UserContext';
 
-export default function Register({changeHref}) {
+export default function Register({ changeHref }: { changeHref: (value: string) => void }) {
+  const { isLoading, errorMsg, handleRegister } = useContext(userContext);
+  const navigate = useNavigate();
 
-  const {isLoading, setIsLoading, errorMsg, setErrorMsg, handleRegister} = useContext(userContext)
-
-  let validationSchema = Yup.object({
+  const validationSchema = Yup.object({
     user_name: Yup.string().required().min(3).max(10),
-    nick_name:Yup.string().required().min(3).max(10),
-    // email:Yup.string().required().email(),
-    password:Yup.string().required().min(6).max(40),
-    rePassword:Yup.string().required().oneOf([Yup.ref("password")] , "rePassword dosn,t match password"),
-    // phone:Yup.string().required().matches(/^01[0125][0-9]{8}$/ , "enter valid EG Number"),
-    key:Yup.string().required().min(6).max(40),
-  })
+    nick_name: Yup.string().required().min(3).max(10),
+    password: Yup.string().required().min(6).max(40),
+    rePassword: Yup.string().required().oneOf([Yup.ref('password')], "rePassword dosn,t match password"),
+    key: Yup.string().required().min(6).max(40),
+  });
 
-  useLayoutEffect(()=>{
+  useLayoutEffect(() => {
     document.documentElement.scrollTop = 0;
-  },[])
+  }, []);
 
-  useEffect(()=>{
+  useEffect(() => {
     changeHref(window.location.hash);
-  } , [])
-  let navigate = useNavigate();
+  }, []);
 
-  let formik = useFormik({
-    initialValues:{
-      // name:"" ,
-      // email:"",
-      password:"",
-      rePassword:"" ,
-      // phone:"",
-      nick_name: "",
-      user_name: "",
-      key: ""
-    },validationSchema,
-    onSubmit: (values) => handleRegister({values, navigate})
-  })
-  return <>
-   <div className="w-75 mx-auto form mt-5 py-4 py-lg-5">
-    <h2>Register Now :</h2>
-    {errorMsg? <div className="alert alert-danger">{errorMsg}</div>:""}
-    <form onSubmit={formik.handleSubmit} onBlur={formik.handleBlur}>
+  const formik = useFormik({
+    initialValues: {
+      password: '',
+      rePassword: '',
+      nick_name: '',
+      user_name: '',
+      key: '',
+    },
+    validationSchema,
+    onSubmit: (values) => handleRegister({ values, navigate }),
+  });
 
-      {/*
-      <label className='mt-1' htmlFor="name">name : </label>
-      <input type="text" className='form-control ' onChange={formik.handleChange} value={formik.values.name} name='name' id='name' />
-      {formik.errors.name && formik.touched.name ? <div className="alert alert-danger">{formik.errors.name}</div>:""}
+  const inputClass =
+    'mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20';
 
-      <label className='mt-1' htmlFor="email">email : </label>
-      <input type="email" className='form-control '  onChange={formik.handleChange} value={formik.values.email} name='email' id='email' />
-      {formik.errors.email && formik.touched.email ? <div className="alert alert-danger">{formik.errors.email}</div>:""}
-      */}
-      <label className='mt-1' htmlFor="user_name">user_name : </label>
-      <input type="text" className='form-control ' onChange={formik.handleChange} value={formik.values.user_name} name='user_name' id='user_name' />
-      {formik.errors.user_name && formik.touched.user_name ? <div className="alert alert-danger">{formik.errors.user_name}</div>:""}
+  return (
+    <div className="mx-auto my-8 max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
+      <div className="mb-6 text-center">
+        <h2 className="text-2xl font-bold text-slate-900">Register Now :</h2>
+        <p className="mt-1 text-sm text-slate-500">Create your FreshCart account</p>
+      </div>
 
-      <label className='mt-1' htmlFor="nick_name">nick_name : </label>
-      <input type="text" className='form-control ' onChange={formik.handleChange} value={formik.values.nick_name} name='nick_name' id='nick_name' />
-      {formik.errors.nick_name && formik.touched.nick_name ? <div className="alert alert-danger">{formik.errors.nick_name}</div>:""}
+      {errorMsg && (
+        <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          {errorMsg}
+        </div>
+      )}
 
+      <form onSubmit={formik.handleSubmit} onBlur={formik.handleBlur} className="space-y-4">
+        <div>
+          <label className="block text-sm font-medium text-slate-700" htmlFor="user_name">
+            user_name :
+          </label>
+          <input
+            type="text"
+            className={inputClass}
+            onChange={formik.handleChange}
+            value={formik.values.user_name}
+            name="user_name"
+            id="user_name"
+          />
+          {formik.errors.user_name && formik.touched.user_name && (
+            <div className="mt-1.5 rounded-lg bg-rose-50 px-3 py-1.5 text-xs text-rose-600">
+              {formik.errors.user_name}
+            </div>
+          )}
+        </div>
 
-      <label className='mt-1' htmlFor="password">password : </label>
-      <input type="password" className='form-control '  onChange={formik.handleChange} value={formik.values.password} name='password' id='password' />
-      {formik.errors.password && formik.touched.password ? <div className="alert alert-danger">{formik.errors.password}</div>:""}
+        <div>
+          <label className="block text-sm font-medium text-slate-700" htmlFor="nick_name">
+            nick_name :
+          </label>
+          <input
+            type="text"
+            className={inputClass}
+            onChange={formik.handleChange}
+            value={formik.values.nick_name}
+            name="nick_name"
+            id="nick_name"
+          />
+          {formik.errors.nick_name && formik.touched.nick_name && (
+            <div className="mt-1.5 rounded-lg bg-rose-50 px-3 py-1.5 text-xs text-rose-600">
+              {formik.errors.nick_name}
+            </div>
+          )}
+        </div>
 
-      <label className='mt-1' htmlFor="rePassword">rePassword : </label>
-      <input type="password" className='form-control '  onChange={formik.handleChange} value={formik.values.rePassword} name='rePassword' id='rePassword' />
-      {formik.errors.rePassword && formik.touched.rePassword ? <div className="alert alert-danger">{formik.errors.rePassword}</div>:""}
-      {/*
-      <label className='mt-1' htmlFor="phone">phone : </label>
-      <input type="phone" className='form-control '  onChange={formik.handleChange} value={formik.values.phone} name='phone' id='phone' />
-      {formik.errors.phone && formik.touched.phone ? <div className="alert alert-danger">{formik.errors.phone}</div>:""}
-      */}
+        <div>
+          <label className="block text-sm font-medium text-slate-700" htmlFor="password">
+            password :
+          </label>
+          <input
+            type="password"
+            className={inputClass}
+            onChange={formik.handleChange}
+            value={formik.values.password}
+            name="password"
+            id="password"
+          />
+          {formik.errors.password && formik.touched.password && (
+            <div className="mt-1.5 rounded-lg bg-rose-50 px-3 py-1.5 text-xs text-rose-600">
+              {formik.errors.password}
+            </div>
+          )}
+        </div>
 
-      <label className='mt-1' htmlFor="key">key : </label>
-      <input type="password" className='form-control '  onChange={formik.handleChange} value={formik.values.key} name='key' id='key' />
-      {formik.errors.key && formik.touched.key ? <div className="alert alert-danger">{formik.errors.key}</div>:""}
+        <div>
+          <label className="block text-sm font-medium text-slate-700" htmlFor="rePassword">
+            rePassword :
+          </label>
+          <input
+            type="password"
+            className={inputClass}
+            onChange={formik.handleChange}
+            value={formik.values.rePassword}
+            name="rePassword"
+            id="rePassword"
+          />
+          {formik.errors.rePassword && formik.touched.rePassword && (
+            <div className="mt-1.5 rounded-lg bg-rose-50 px-3 py-1.5 text-xs text-rose-600">
+              {formik.errors.rePassword}
+            </div>
+          )}
+        </div>
 
-      {isLoading?<button  className='bg-main btn text-white mt-2'><i className='fas fa-spinner fa-spin'></i></button>:<button disabled = {!(formik.isValid && formik.dirty)} type='submit' className='bg-main btn text-white mt-2'>Register</button>}
-   
-      
-    </form>
-   </div>
-  </>
+        <div>
+          <label className="block text-sm font-medium text-slate-700" htmlFor="key">
+            key :
+          </label>
+          <input
+            type="password"
+            className={inputClass}
+            onChange={formik.handleChange}
+            value={formik.values.key}
+            name="key"
+            id="key"
+          />
+          {formik.errors.key && formik.touched.key && (
+            <div className="mt-1.5 rounded-lg bg-rose-50 px-3 py-1.5 text-xs text-rose-600">
+              {formik.errors.key}
+            </div>
+          )}
+        </div>
+
+        {isLoading ? (
+          <button
+            type="button"
+            disabled
+            className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white opacity-70"
+          >
+            <i className="fas fa-spinner fa-spin" />
+          </button>
+        ) : (
+          <button
+            disabled={!(formik.isValid && formik.dirty)}
+            type="submit"
+            className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Register
+          </button>
+        )}
+      </form>
+
+      <p className="mt-5 text-center text-xs text-slate-500">
+        Already have an account?{' '}
+        <Link to="/login" className="font-semibold text-emerald-600 hover:text-emerald-700">
+          Login
+        </Link>
+      </p>
+    </div>
+  );
 }

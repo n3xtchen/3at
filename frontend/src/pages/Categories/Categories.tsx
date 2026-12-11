@@ -1,37 +1,54 @@
-import React, { useContext, useEffect , useLayoutEffect, useState} from 'react'
+import { useContext, useEffect, useLayoutEffect } from 'react';
 import { Link } from 'react-router-dom';
-import {productContext} from '../../contexts/ProductContext';
+import { productContext } from '../../contexts/ProductContext';
 import SmartImage from '../../components/SmartImage/SmartImage';
 
-export default function Categories({changeHref}) {
+export default function Categories({ changeHref }: { changeHref: (value: string) => void }) {
+  const { categories, getCategories } = useContext(productContext);
 
-  const {categories, getCategories} = useContext(productContext);
-
-  useLayoutEffect(()=>{
+  useLayoutEffect(() => {
     document.documentElement.scrollTop = 0;
-  },[])
+  }, []);
 
   useEffect(() => {
-    changeHref((window.location.hash))
+    changeHref(window.location.hash);
     getCategories();
-  }, [])
+  }, []);
 
-  return <>
-    <div className='mt-5'>
-      {categories? <div className="row  justify-content-center">
-        {categories.map((category,i)=><div key={i} className='col-xl-2 col-lg-3 col-md-4 col-sm-6 col-xs-12'>
-          <Link to={`/categoryproducts/${category.id}`}>
-            <div className="category mb-4">
-              <div className='d-flex justify-content-center'>
-                <SmartImage src={category.img_path} className='category-img' alt={category.name || ''} />
-              </div>
-              <h2 className='h6 text-main text-center my-3'>{category.name}</h2>
+  if (!categories) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center text-3xl text-emerald-600">
+        <i className="fas fa-spinner fa-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <section>
+      <div className="mb-6">
+        <h2 className="text-2xl font-bold tracking-tight text-slate-900">Categories</h2>
+        <p className="mt-1 text-sm text-slate-500">Browse groceries by category.</p>
+      </div>
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+        {categories.map((category: any, i: number) => (
+          <Link
+            key={category.id ?? i}
+            to={`/categoryproducts/${category.id}`}
+            className="group overflow-hidden rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs transition hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md"
+          >
+            <div className="aspect-4/3 overflow-hidden rounded-xl bg-slate-100">
+              <SmartImage
+                src={category.img_path}
+                className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                alt={category.name || ''}
+              />
             </div>
+            <h3 className="mt-3 text-center text-sm font-semibold text-emerald-700">
+              {category.name}
+            </h3>
           </Link>
-        </div>)}
-     </div>:
-     <div className='w-100 vh-100 d-flex justify-content-center align-items-center text-main fa-3x'><i className='fas fa-spinner fa-spin'></i></div>
-      }
-    </div>
-  </>
+        ))}
+      </div>
+    </section>
+  );
 }

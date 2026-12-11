@@ -1,35 +1,25 @@
-import { useContext, useEffect, useLayoutEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import toast from 'react-hot-toast'
+import { useContext, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import toast from 'react-hot-toast';
 
-import { cartContext } from '../../contexts/CartContext'
-import { wishlistContext } from '../../contexts/WishListContext'
-import { Product } from '../../contexts/ProductContext'
-import SmartImage from '../../components/SmartImage/SmartImage'
+import { cartContext } from '../../contexts/CartContext';
+import { wishlistContext } from '../../contexts/WishListContext';
+import { Product } from '../../contexts/ProductContext';
+import SmartImage from '../../components/SmartImage/SmartImage';
 
 export default function ProductView(prod: Product) {
+  const [product, setProduct] = useState<Product>(prod);
+  const [addedProduct, setAddedProduct] = useState<number | null>(null);
+  const [likedItem, setLikedItem] = useState<number>(0);
 
-  const [product, setProduct] = useState<Product>({
-    id: 0,
-    boss_id: 0,
-    category_id: 0,
-    category: {
-      id: 0,
-      category_name: ""
-    },
-    name: "",
-    title: "",
-    price: 0.0,
-    img_path: "",
-    ratingsAverage: 0
-  })
-  const [addedProduct, setAddedProduct] = useState<number | null>(null)
-  const [likedItem, setLikedItem] = useState<number>(0)
+  const { addToCart } = useContext(cartContext);
+  const { likedProducts, addToWishList, deleteFromWishList } = useContext(wishlistContext);
 
-  let { addToCart } = useContext(cartContext);
-  let { likedProducts, addToWishList, deleteFromWishList } = useContext(wishlistContext);
+  useEffect(() => {
+    setProduct(prod);
+  }, [prod]);
 
-  async function addProductToCart(productId: number, num: number){
+  async function addProductToCart(productId: number, num: number) {
     setAddedProduct(productId);
     try {
       const response = await addToCart(productId, num);
@@ -45,7 +35,7 @@ export default function ProductView(prod: Product) {
     }
   }
 
-  async function addProductToWishList(productId: number){
+  async function addProductToWishList(productId: number) {
     setLikedItem(productId);
     try {
       const response = await addToWishList(productId);
@@ -62,7 +52,7 @@ export default function ProductView(prod: Product) {
     }
   }
 
-  async function removeProductFromWishList(productId: number){
+  async function removeProductFromWishList(productId: number) {
     setLikedItem(productId);
     try {
       const response = await deleteFromWishList(productId);
@@ -78,36 +68,65 @@ export default function ProductView(prod: Product) {
     }
   }
 
-  useEffect(() => {
-    setProduct(prod)
-  })
+  const isLiked = likedProducts?.includes(product.id);
+  const displayTitle = product.title ? product.title.split(' ').slice(0, 3).join(' ') : product.name;
 
-  return <div className='col-xl-2 col-lg-3 col-md-4 col-sm-6 col-xs-12  h-25 '>
-    <div className='product py-3 position-relative px-3'>
-      {/* 喜欢按钮的过度阶段  */}
-      {product.id == likedItem ? <i className='fas fa-spin fa-spinner  position-absolute top-0 text-danger end-0 p-1' ></i>:""}
-      {/* 是否喜欢 */}
-      { likedProducts.includes(product.id) && likedItem == 0 ? 
-        <i onClick={()=>removeProductFromWishList(product.id)} className="fa-solid fa-heart position-absolute top-0 text-danger end-0 p-1 "></i> :
-        <i onClick={()=>addProductToWishList(product.id)} className="fa-solid fa-heart position-absolute top-0  end-0 p-1 "></i>
-      }
-      <Link to={`/productDetails/${product.id}`}>
-        <div className='product-img-box'>
-          <SmartImage src={product.img_path} alt={product.title || product.name || ''} className='product-img p-2' />
+  return (
+    <div className="group relative flex flex-col rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-2xs transition duration-200 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md">
+      <button
+        type="button"
+        aria-label={isLiked ? 'Remove from wishlist' : 'Add to wishlist'}
+        onClick={() => (isLiked ? removeProductFromWishList(product.id) : addProductToWishList(product.id))}
+        className={`absolute top-3 right-3 z-10 flex h-8 w-8 items-center justify-center rounded-full border transition ${
+          isLiked
+            ? 'border-rose-200 bg-rose-50 text-rose-500'
+            : 'border-slate-200 bg-white/90 text-slate-400 hover:border-rose-200 hover:text-rose-500'
+        }`}
+      >
+        {product.id === likedItem ? (
+          <i className="fas fa-spin fa-spinner text-xs text-rose-500" />
+        ) : (
+          <i className={`${isLiked ? 'fa-solid' : 'fa-regular'} fa-heart text-xs`} />
+        )}
+      </button>
+
+      <Link to={`/productDetails/${product.id}`} className="flex flex-1 flex-col">
+        <div className="mb-3 aspect-square w-full overflow-hidden rounded-xl bg-slate-50 p-3">
+          <SmartImage
+            src={product.img_path}
+            alt={product.title || product.name || ''}
+            className="h-full w-full object-contain transition duration-300 group-hover:scale-105"
+          />
         </div>
-        <span className='text-main font-sm fw-bold'>{product.category?.category_name}</span>
-        <h3 className='h6'>{product.title.split(" ").slice(0,2).join(" ")}</h3>
-        <div className='d-flex justify-content-between'>
-          <span className='text-muted'>$ {product.price}</span>
-          <span>
-            <i className='fas fa-star rating-color'></i>
+        <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-600">
+          {product.category?.category_name}
+        </span>
+        <h3 className="mt-1 line-clamp-2 text-sm font-semibold text-slate-900 group-hover:text-emerald-700">
+          {displayTitle}
+        </h3>
+        <div className="mt-auto flex items-center justify-between pt-3 text-sm">
+          <span className="font-bold text-slate-900">${product.price}</span>
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-600">
+            <i className="fas fa-star text-amber-400" />
             {product.ratingsAverage}
           </span>
         </div>
       </Link>
-      {addedProduct == product.id ? <button className='btn bg-main text-white w-100 my-2'><i className='fas fa-spinner fa-spin'></i> Adding... </button>:<button onClick={()=>addProductToCart(product.id, 1)} className='btn bg-main text-white w-100 my-2'>Add to Cart + </button>}
+
+      <button
+        type="button"
+        disabled={addedProduct === product.id}
+        onClick={() => addProductToCart(product.id, 1)}
+        className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+      >
+        {addedProduct === product.id ? (
+          <i className="fas fa-spinner fa-spin" />
+        ) : (
+          <>
+            <span>+ Add</span>
+          </>
+        )}
+      </button>
     </div>
-  </div>
+  );
 }
-
-

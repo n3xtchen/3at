@@ -1,7 +1,7 @@
-import { useContext, useLayoutEffect, useState } from 'react'
+import { useContext, useLayoutEffect, useState } from 'react';
 import { useFormik } from 'formik';
 import * as Yup from 'yup';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { APIProvider } from '@vis.gl/react-google-maps';
 import toast from 'react-hot-toast';
 
@@ -9,12 +9,9 @@ import { cartContext } from '../../contexts/CartContext';
 import AddressForm from '../../components/Address/AddressForm';
 
 export default function CashOrder() {
-
-  // todo: 管理环境变量
-	const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY
-
-  let navigate = useNavigate();
-  let { cashOrder, getLoggedUserCart } = useContext(cartContext);
+  const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
+  const navigate = useNavigate();
+  const { cashOrder, getLoggedUserCart } = useContext(cartContext);
   const [isLoading, setIsLoading] = useState(false);
 
   const formik = useFormik({
@@ -42,26 +39,50 @@ export default function CashOrder() {
     },
   });
 
-  useLayoutEffect(()=>{
+  useLayoutEffect(() => {
     document.documentElement.scrollTop = 0;
-  },[])
+  }, []);
 
-  return <APIProvider apiKey={GOOGLE_MAPS_API_KEY} >
-  <div className=" w-75 cash py-5 mx-auto m mt-5">
-    <h2 className='text-center'>Checkout <span className='text-main'>Info</span></h2>
-    <p className=' text-center'> please write your <span className='text-main'>adderess , phone and city</span>  <br/> to contact with you to recieve your order</p>
-    <form onSubmit={formik.handleSubmit} onBlur={formik.handleBlur}>
-      <AddressForm formik={formik} />
-      {isLoading ? (
-        <button className='bg-main btn text-white mt-2 w-100' disabled>
-          <i className='fas fa-spinner fa-spin'></i>
-        </button>
-      ) : (
-        <button disabled={!(formik.isValid && formik.dirty)} type='submit' className='bg-main btn text-white mt-2 w-100'>
-          Place order
-        </button>
-      )}
-    </form>
-  </div>
-  </APIProvider>
+  return (
+    <APIProvider apiKey={GOOGLE_MAPS_API_KEY}>
+      <div className="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
+        <div className="mb-6 text-center">
+          <h2 className="text-2xl font-bold text-slate-900">
+            Checkout <span className="text-emerald-600">Info</span>
+          </h2>
+          <p className="mt-1.5 text-sm text-slate-500">
+            Please write your <span className="font-semibold text-emerald-600">address, phone and city</span> to receive your order.
+          </p>
+        </div>
+
+        <form onSubmit={formik.handleSubmit} onBlur={formik.handleBlur} className="space-y-5">
+          <AddressForm formik={formik} />
+
+          {isLoading ? (
+            <button
+              type="button"
+              disabled
+              className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white opacity-70"
+            >
+              <i className="fas fa-spinner fa-spin" />
+            </button>
+          ) : (
+            <button
+              disabled={!(formik.isValid && formik.dirty)}
+              type="submit"
+              className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Place order
+            </button>
+          )}
+        </form>
+
+        <div className="mt-4 text-center">
+          <Link to="/checkout" className="text-xs font-semibold text-emerald-600 hover:text-emerald-700">
+            ← Switch to unified checkout
+          </Link>
+        </div>
+      </div>
+    </APIProvider>
+  );
 }

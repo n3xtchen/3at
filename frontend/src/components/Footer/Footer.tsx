@@ -1,16 +1,21 @@
-import React from 'react'
+import { Link } from 'react-router-dom';
+import logo from '../../assets/img/freshcart-logo.svg';
 
 export default function Footer() {
-  return <>
-  <footer className='p-5 fixed-bottom bg-light '>
-    {/*
-    <h2>Get The FreshCart App</h2>
-    <p className='text-muted'>we will send you a link , open it in your phone to download the app</p>
-  <div className=''>
-    <input type="email" name="email" id="email" className=' w-75 mb-2 py-2 px-2 me-5' placeholder='Email...' />
-    <button className='btn bg-main py-2  text-white'>Share App Link</button>
-  </div>
-  */}
-  </footer>
-  </>
+  return (
+    <footer className="mt-16 border-t border-slate-200 bg-white">
+      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 text-sm text-slate-500 sm:flex-row sm:px-6 lg:px-8">
+        <div className="flex items-center gap-3">
+          <img src={logo} alt="FreshCart" className="h-6 w-auto" />
+          <span>Fresh groceries delivered daily.</span>
+        </div>
+        <div className="flex items-center gap-5 font-medium text-slate-600">
+          <Link to="/" className="hover:text-emerald-600">FreshCart Home</Link>
+          <Link to="/products" className="hover:text-emerald-600">Shop All</Link>
+          <Link to="/categories" className="hover:text-emerald-600">Browse Categories</Link>
+          <Link to="/cart" className="hover:text-emerald-600">Shopping Cart</Link>
+        </div>
+      </div>
+    </footer>
+  );
 }
