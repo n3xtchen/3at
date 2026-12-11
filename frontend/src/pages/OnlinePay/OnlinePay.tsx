@@ -61,42 +61,48 @@ export function OnlinePayForm({
   }
 
   return (
-    <form onSubmit={handleSubmit}>
-      <label className='mt-2' htmlFor='payment'>
-        Payment:
-      </label>
-      <PaymentElement id='payment' options={paymentElementOptions} />
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div>
+        <label className="mb-2 block text-sm font-medium text-slate-700" htmlFor="payment">
+          Payment:
+        </label>
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <PaymentElement id="payment" options={paymentElementOptions} />
+        </div>
+      </div>
+
       {isLoading ? (
         <button
-          type='button'
+          type="button"
           disabled
-          className='bg-main btn text-white mt-3 w-100'
-          id='payment-submit'
+          className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white opacity-70"
+          id="payment-submit"
         >
-          <i className='fas fa-spinner fa-spin'></i>
+          <i className="fas fa-spinner fa-spin" />
         </button>
       ) : (
         <>
           <button
             disabled={!stripe || !elements || isCanceling}
-            type='submit'
-            className='bg-main btn text-white mt-3 w-100'
+            type="submit"
+            className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Pay Now
           </button>
           {(!stripe || !elements) && (
-            <p className='text-muted small mt-2 mb-0 text-center'>
+            <p className="text-center text-xs text-slate-500">
               正在加载 Stripe 支付组件，请确保浏览器可访问 js.stripe.com…
             </p>
           )}
         </>
       )}
+
       {onCancel && (
         <button
-          type='button'
+          type="button"
           disabled={isLoading || isCanceling}
           onClick={onCancel}
-          className='btn btn-outline-secondary mt-2 w-100'
+          className="w-full rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
         >
           {isCanceling ? '正在取消...' : '取消支付'}
         </button>
@@ -189,21 +195,27 @@ export default function OnlinePay({
 
   if (!stripeClientPromise) {
     return (
-      <div className='w-75 py-5 mx-auto cash m mt-5 text-center'>
-        <h2 className='text-center'>
-          Online <span className='text-main'>Payment</span>
+      <div className="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs">
+        <h2 className="text-2xl font-bold text-slate-900">
+          Online <span className="text-emerald-600">Payment</span>
         </h2>
-        <div className='alert alert-warning mt-4' role='alert'>
-          <p className='mb-2 fw-semibold'>在线支付尚未配置（缺少 VITE_STRIPE_PUB_KEY）</p>
-          <p className='mb-0 text-muted small'>
+        <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900" role="alert">
+          <p className="font-semibold">在线支付尚未配置（缺少 VITE_STRIPE_PUB_KEY）</p>
+          <p className="mt-1 text-xs text-amber-700">
             请联系管理员配置 Stripe 公钥，或选择货到付款完成下单。
           </p>
         </div>
-        <div className='d-flex justify-content-center gap-3 mt-3'>
-          <Link to='/cashorder' className='btn bg-main text-white'>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Link
+            to="/cashorder"
+            className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+          >
             使用货到付款
           </Link>
-          <Link to='/cart' className='btn btn-outline-secondary'>
+          <Link
+            to="/cart"
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          >
             返回购物车
           </Link>
         </div>
@@ -212,65 +224,42 @@ export default function OnlinePay({
   }
 
   return (
-    <div className='w-75 py-5 mx-auto cash m mt-5'>
-      <h2 className='text-center'>
-        Online <span className='text-main'>Checkout</span>
-      </h2>
-      {!clientSecret || !orderId ? (
-        <>
-          <p className='text-center'>
-            请填写 <span className='text-main'>收货地址、手机号和城市</span> 以创建待支付订单
-          </p>
-          {!cartItems || cartItems.length === 0 ? (
-            <div className='alert alert-info text-center mt-4'>
-              <p className='mb-2'>购物车为空，请先添加商品</p>
-              <Link to='/cart' className='btn bg-main text-white'>
-                返回购物车
-              </Link>
-            </div>
-          ) : (
-            <APIProvider apiKey={GOOGLE_MAPS_API_KEY}>
-              <form onSubmit={formik.handleSubmit} onBlur={formik.handleBlur}>
-                <AddressForm formik={formik} />
-                {isCreatingIntent ? (
-                  <button
-                    type='button'
-                    disabled
-                    className='bg-main btn text-white mt-3 w-100'
-                  >
-                    <i className='fas fa-spinner fa-spin'></i>
-                  </button>
-                ) : (
-                  <button
-                    type='submit'
-                    className='bg-main btn text-white mt-3 w-100'
-                  >
-                    提交地址并继续支付
-                  </button>
-                )}
-              </form>
-            </APIProvider>
-          )}
-        </>
-      ) : (
-        <div className='mt-4'>
-          <div className='alert alert-light border mb-3'>
-            <div className='d-flex justify-content-between'>
-              <span>待支付订单号: #{orderId}</span>
-              {orderAmount !== null && (
-                <strong className='text-main'>应付金额: ${orderAmount}</strong>
-              )}
-            </div>
-          </div>
-          <Elements stripe={stripeClientPromise} options={{ clientSecret }}>
-            <OnlinePayForm
-              orderId={orderId}
-              onCancel={handleCancelPayment}
-              isCanceling={isCanceling}
-            />
-          </Elements>
+    <APIProvider apiKey={GOOGLE_MAPS_API_KEY}>
+      <div className="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
+        <div className="mb-6 text-center">
+          <h2 className="text-2xl font-bold text-slate-900">
+            Online <span className="text-emerald-600">Payment</span>
+          </h2>
         </div>
-      )}
-    </div>
+
+        {!clientSecret || !orderId ? (
+          <>
+            <p className="mb-5 text-center text-sm text-slate-500">
+              请填写收货地址信息，系统将为您锁定库存并生成支付订单
+            </p>
+            <form onSubmit={formik.handleSubmit} onBlur={formik.handleBlur} className="space-y-5">
+              <AddressForm formik={formik} />
+              <button
+                type="submit"
+                disabled={!(formik.isValid && formik.dirty) || isCreatingIntent}
+                className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isCreatingIntent ? <i className="fas fa-spinner fa-spin" /> : '提交地址并继续支付'}
+              </button>
+            </form>
+          </>
+        ) : (
+          <div>
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+              <span>待支付订单号: #{orderId}</span>
+              {orderAmount !== null && <strong>应付金额: ${orderAmount}</strong>}
+            </div>
+            <Elements options={{ clientSecret, appearance: { theme: 'stripe' } }} stripe={stripeClientPromise}>
+              <OnlinePayForm orderId={orderId} onCancel={handleCancelPayment} isCanceling={isCanceling} />
+            </Elements>
+          </div>
+        )}
+      </div>
+    </APIProvider>
   );
 }

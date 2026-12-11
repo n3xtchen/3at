@@ -9,7 +9,7 @@ interface ProtectedRouteProps {
 
 export default function ProtectedRoute({ children, isAuthenticated, isChecking }: ProtectedRouteProps) {
   if (isChecking) {
-    return <div className="w-100 vh-100 d-flex justify-content-center align-items-center text-main fa-3x">
+    return <div className="flex min-h-screen w-full items-center justify-center text-4xl text-emerald-600">
       <i className="fas fa-spinner fa-spin" />
     </div>;
   }

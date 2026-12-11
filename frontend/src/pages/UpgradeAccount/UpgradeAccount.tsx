@@ -80,26 +80,36 @@ export default function UpgradeAccount({ userData, saveUserData, changeHref }: U
 
   if (userData && !userData.is_guest) {
     return (
-      <div className="w-75 mx-auto mt-5 py-5 text-center">
-        <div className="alert alert-success">
-          <p className="mb-2">当前账号 <strong>{userData.username}</strong> 已是正式账号。</p>
-          <Link to="/allorders" className="btn bg-main text-white">查看我的订单</Link>
-        </div>
+      <div className="mx-auto my-12 max-w-md rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center text-emerald-950">
+        <p className="mb-4 text-sm">
+          当前账号 <strong>{userData.username}</strong> 已是正式账号。
+        </p>
+        <Link
+          to="/allorders"
+          className="inline-block rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+        >
+          查看我的订单
+        </Link>
       </div>
     );
   }
 
+  const inputClass =
+    'mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20';
+
   return (
-    <div className="w-75 mx-auto form mt-5 py-5">
-      <h2 className="mb-3">访客账号升级 / 绑定</h2>
-      <p className="text-muted">
+    <div className="mx-auto my-8 max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
+      <h2 className="text-2xl font-bold text-slate-900">访客账号升级 / 绑定</h2>
+      <p className="mt-2 text-sm text-slate-500">
         升级为新账号或登录已有账号后，您当前的购物车商品和历史访客订单将自动保留并归属到该正式账号下。
       </p>
 
-      <div className="btn-group mb-4" role="group" aria-label="Account binding mode">
+      <div className="my-5 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1" role="group" aria-label="Account binding mode">
         <button
           type="button"
-          className={`btn ${mode === 'upgrade' ? 'bg-main text-white' : 'btn-outline-secondary'}`}
+          className={`rounded-lg py-2 text-sm font-semibold transition ${
+            mode === 'upgrade' ? 'bg-white text-emerald-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+          }`}
           onClick={() => {
             setMode('upgrade');
             setErrorMsg('');
@@ -109,7 +119,9 @@ export default function UpgradeAccount({ userData, saveUserData, changeHref }: U
         </button>
         <button
           type="button"
-          className={`btn ${mode === 'bind' ? 'bg-main text-white' : 'btn-outline-secondary'}`}
+          className={`rounded-lg py-2 text-sm font-semibold transition ${
+            mode === 'bind' ? 'bg-white text-emerald-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+          }`}
           onClick={() => {
             setMode('bind');
             setErrorMsg('');
@@ -119,89 +131,123 @@ export default function UpgradeAccount({ userData, saveUserData, changeHref }: U
         </button>
       </div>
 
-      {errorMsg && <div className="alert alert-danger">{errorMsg}</div>}
+      {errorMsg && (
+        <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          {errorMsg}
+        </div>
+      )}
 
       {mode === 'upgrade' ? (
-        <form onSubmit={upgradeFormik.handleSubmit} onBlur={upgradeFormik.handleBlur}>
-          <label className="mt-1" htmlFor="upgrade_username">用户名 :</label>
-          <input
-            type="text"
-            className="form-control"
-            id="upgrade_username"
-            name="username"
-            value={upgradeFormik.values.username}
-            onChange={upgradeFormik.handleChange}
-          />
-          {upgradeFormik.errors.username && upgradeFormik.touched.username && (
-            <div className="alert alert-danger mt-1">{upgradeFormik.errors.username}</div>
-          )}
+        <form onSubmit={upgradeFormik.handleSubmit} onBlur={upgradeFormik.handleBlur} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-slate-700" htmlFor="upgrade_username">
+              用户名 :
+            </label>
+            <input
+              type="text"
+              className={inputClass}
+              id="upgrade_username"
+              name="username"
+              value={upgradeFormik.values.username}
+              onChange={upgradeFormik.handleChange}
+            />
+            {upgradeFormik.errors.username && upgradeFormik.touched.username && (
+              <div className="mt-1.5 rounded-lg bg-rose-50 px-3 py-1.5 text-xs text-rose-600">
+                {upgradeFormik.errors.username}
+              </div>
+            )}
+          </div>
 
-          <label className="mt-2" htmlFor="upgrade_email">邮箱 :</label>
-          <input
-            type="email"
-            className="form-control"
-            id="upgrade_email"
-            name="email"
-            value={upgradeFormik.values.email}
-            onChange={upgradeFormik.handleChange}
-          />
-          {upgradeFormik.errors.email && upgradeFormik.touched.email && (
-            <div className="alert alert-danger mt-1">{upgradeFormik.errors.email}</div>
-          )}
+          <div>
+            <label className="block text-sm font-medium text-slate-700" htmlFor="upgrade_email">
+              邮箱 :
+            </label>
+            <input
+              type="email"
+              className={inputClass}
+              id="upgrade_email"
+              name="email"
+              value={upgradeFormik.values.email}
+              onChange={upgradeFormik.handleChange}
+            />
+            {upgradeFormik.errors.email && upgradeFormik.touched.email && (
+              <div className="mt-1.5 rounded-lg bg-rose-50 px-3 py-1.5 text-xs text-rose-600">
+                {upgradeFormik.errors.email}
+              </div>
+            )}
+          </div>
 
-          <label className="mt-2" htmlFor="upgrade_password">密码 :</label>
-          <input
-            type="password"
-            className="form-control"
-            id="upgrade_password"
-            name="password"
-            value={upgradeFormik.values.password}
-            onChange={upgradeFormik.handleChange}
-          />
-          {upgradeFormik.errors.password && upgradeFormik.touched.password && (
-            <div className="alert alert-danger mt-1">{upgradeFormik.errors.password}</div>
-          )}
+          <div>
+            <label className="block text-sm font-medium text-slate-700" htmlFor="upgrade_password">
+              密码 :
+            </label>
+            <input
+              type="password"
+              className={inputClass}
+              id="upgrade_password"
+              name="password"
+              value={upgradeFormik.values.password}
+              onChange={upgradeFormik.handleChange}
+            />
+            {upgradeFormik.errors.password && upgradeFormik.touched.password && (
+              <div className="mt-1.5 rounded-lg bg-rose-50 px-3 py-1.5 text-xs text-rose-600">
+                {upgradeFormik.errors.password}
+              </div>
+            )}
+          </div>
 
           <button
             type="submit"
             disabled={isLoading || !(upgradeFormik.isValid && upgradeFormik.dirty)}
-            className="bg-main btn text-white mt-3"
+            className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isLoading ? <i className="fas fa-spinner fa-spin" /> : '确认升级账号'}
           </button>
         </form>
       ) : (
-        <form onSubmit={bindFormik.handleSubmit} onBlur={bindFormik.handleBlur}>
-          <label className="mt-1" htmlFor="bind_username">已有用户名 :</label>
-          <input
-            type="text"
-            className="form-control"
-            id="bind_username"
-            name="username"
-            value={bindFormik.values.username}
-            onChange={bindFormik.handleChange}
-          />
-          {bindFormik.errors.username && bindFormik.touched.username && (
-            <div className="alert alert-danger mt-1">{bindFormik.errors.username}</div>
-          )}
+        <form onSubmit={bindFormik.handleSubmit} onBlur={bindFormik.handleBlur} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-slate-700" htmlFor="bind_username">
+              已有用户名 :
+            </label>
+            <input
+              type="text"
+              className={inputClass}
+              id="bind_username"
+              name="username"
+              value={bindFormik.values.username}
+              onChange={bindFormik.handleChange}
+            />
+            {bindFormik.errors.username && bindFormik.touched.username && (
+              <div className="mt-1.5 rounded-lg bg-rose-50 px-3 py-1.5 text-xs text-rose-600">
+                {bindFormik.errors.username}
+              </div>
+            )}
+          </div>
 
-          <label className="mt-2" htmlFor="bind_password">密码 :</label>
-          <input
-            type="password"
-            className="form-control"
-            id="bind_password"
-            name="password"
-            value={bindFormik.values.password}
-            onChange={bindFormik.handleChange}
-          />
-          {bindFormik.errors.password && bindFormik.touched.password && (
-            <div className="alert alert-danger mt-1">{bindFormik.errors.password}</div>
-          )}
+          <div>
+            <label className="block text-sm font-medium text-slate-700" htmlFor="bind_password">
+              密码 :
+            </label>
+            <input
+              type="password"
+              className={inputClass}
+              id="bind_password"
+              name="password"
+              value={bindFormik.values.password}
+              onChange={bindFormik.handleChange}
+            />
+            {bindFormik.errors.password && bindFormik.touched.password && (
+              <div className="mt-1.5 rounded-lg bg-rose-50 px-3 py-1.5 text-xs text-rose-600">
+                {bindFormik.errors.password}
+              </div>
+            )}
+          </div>
 
           <button
             type="submit"
             disabled={isLoading || !(bindFormik.isValid && bindFormik.dirty)}
-            className="bg-main btn text-white mt-3"
+            className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isLoading ? <i className="fas fa-spinner fa-spin" /> : '登录并绑定访客数据'}
           </button>

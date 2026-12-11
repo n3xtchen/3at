@@ -16,6 +16,7 @@ import CategoryProducts from './pages/CategoryProducts/CategoryProducts';
 import { WishListContextProvider } from './contexts/WishListContext';
 import WishList from './pages/WishList/WishList';
 import CashOrder from './pages/CashOrder/CashOrder';
+import Checkout from './pages/Checkout/Checkout';
 import OnlinePay from './pages/OnlinePay/OnlinePay';
 import AllOrders from './pages/AllOrders/AllOrders';
 import OrderDetails from './pages/OrderDetails/OrderDetails';
@@ -54,6 +55,7 @@ function App() {
       {path:"wishlist" , element:<ProtectedRoute isAuthenticated={Boolean(userData && !userData.is_guest)} isChecking={!authChecked}><WishList changeHref={changeHref}/></ProtectedRoute>},
       {path:"onlinepay" , element:<OnlinePay/>},
       {path:"cashorder" , element:<CashOrder/>},
+      {path:"checkout" , element:<Checkout/>},
     ]}
   ])
 

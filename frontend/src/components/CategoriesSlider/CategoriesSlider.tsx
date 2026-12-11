@@ -1,18 +1,19 @@
-import React, { useContext, useEffect, useLayoutEffect, useState } from 'react'
-import Slider from "react-slick";
+import { useContext, useEffect, useLayoutEffect } from 'react';
+import { Link } from 'react-router-dom';
+import Slider from 'react-slick';
 import { productContext } from '../../contexts/ProductContext';
 import SmartImage from '../SmartImage/SmartImage';
 
 export default function CategoriesSlider() {
-
-  useLayoutEffect(()=>{
+  useLayoutEffect(() => {
     document.documentElement.scrollTop = 0;
-  },[])
-  let settings = {
-   dots: true,
+  }, []);
+
+  const settings = {
+    dots: true,
     infinite: false,
     speed: 500,
-    slidesToShow: 4,
+    slidesToShow: 5,
     slidesToScroll: 4,
     initialSlide: 0,
     responsive: [
@@ -22,45 +23,63 @@ export default function CategoriesSlider() {
           slidesToShow: 3,
           slidesToScroll: 3,
           infinite: true,
-          dots: true
-        }
+          dots: true,
+        },
       },
       {
-        breakpoint: 600,
+        breakpoint: 640,
         settings: {
           slidesToShow: 2,
           slidesToScroll: 2,
-          initialSlide: 2
-        }
+        },
       },
-      {
-        breakpoint: 480,
-        settings: {
-          slidesToShow: 1,
-          slidesToScroll: 1
-        }
-      }
-    ]
+    ],
   };
 
-  // bug: useContext is not a function or its return value is not iterable
   const { categories, getCategories } = useContext(productContext);
 
-  useEffect(()=>{
+  useEffect(() => {
     getCategories();
-  },[])
+  }, []);
 
-  return <>
-    <div className='p-1 my-5'>
-      <h3 className='my-3'>Shop Popular <span className='text-main'>Categories</span></h3>
-      {categories? 
-      <Slider {...settings} className='px-2'>
-        {categories.map((category, i) => <div className='category px-2' key={i}>
-          <SmartImage className='category-img' src={category.img_path} alt={category.name || ''} />
-          <h4 className='h6 text-center my-2'>{category.name}</h4>
-        </div>)}
-      </Slider>:<div className='w-100 vh-100 d-flex justify-content-center align-items-center text-main fa-3x'><i className='fas fa-spinner fa-spin'></i></div>
-      }
-    </div>
-  </>
+  return (
+    <section className="mb-12">
+      <div className="mb-4 flex items-center justify-between">
+        <h3 className="text-xl font-bold tracking-tight text-slate-900">
+          Shop Popular <span className="text-emerald-600">Categories</span>
+        </h3>
+        <Link to="/categories" className="text-sm font-semibold text-emerald-600 hover:text-emerald-700">
+          View all →
+        </Link>
+      </div>
+
+      {categories ? (
+        <Slider {...settings} className="-mx-2">
+          {categories.map((category: any, i: number) => (
+            <div className="px-2 pb-2" key={category.id ?? i}>
+              <Link
+                to={`/categoryproducts/${category.id}`}
+                className="group block overflow-hidden rounded-2xl border border-slate-200 bg-white p-2.5 shadow-2xs transition hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md"
+              >
+                <div className="aspect-4/3 overflow-hidden rounded-xl bg-slate-100">
+                  <SmartImage
+                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                    src={category.img_path}
+                    alt={category.name || ''}
+                  />
+                </div>
+                <h4 className="mt-2.5 truncate text-center text-sm font-semibold text-slate-800 group-hover:text-emerald-700">
+                  {category.name}
+                </h4>
+              </Link>
+            </div>
+          ))}
+        </Slider>
+      ) : (
+        <div className="flex h-48 items-center justify-center text-3xl text-emerald-600">
+          <i className="fas fa-spinner fa-spin" />
+        </div>
+      )}
+    </section>
+  );
 }
