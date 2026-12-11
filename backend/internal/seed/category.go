@@ -10,17 +10,22 @@ import (
 var CategorySeed = []m.Category{
 	{
 		Model:       gorm.Model{ID: 1},
-		Name:        "Electronics",
-		Description: "Devices and gadgets",
+		Name:        "Fresh Salads",
+		Description: "Crisp greens, grain bowls and healthy dressings",
 	},
 	{
 		Model:       gorm.Model{ID: 2},
-		Name:        "Books",
-		Description: "Printed and digital books",
+		Name:        "Artisan Bakery",
+		Description: "Freshly baked sourdough, croissants and pastries",
 	},
 	{
 		Model:       gorm.Model{ID: 3},
-		Name:        "Smartphones",
-		Description: "Latest smartphones and accessories",
+		Name:        "Craft Beverages",
+		Description: "Specialty coffee, cold-pressed juices and teas",
+	},
+	{
+		Model:       gorm.Model{ID: 4},
+		Name:        "Hot Meals",
+		Description: "Chef-prepared pasta, burgers and warm bowls",
 	},
 }

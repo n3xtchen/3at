@@ -1,6 +1,7 @@
 import React, { useContext, useEffect , useLayoutEffect, useState} from 'react'
 import { Link } from 'react-router-dom';
 import {productContext} from '../../contexts/ProductContext';
+import SmartImage from '../../components/SmartImage/SmartImage';
 
 export default function Categories({changeHref}) {
 
@@ -20,9 +21,9 @@ export default function Categories({changeHref}) {
       {categories? <div className="row  justify-content-center">
         {categories.map((category,i)=><div key={i} className='col-xl-2 col-lg-3 col-md-4 col-sm-6 col-xs-12'>
           <Link to={`/categoryproducts/${category.id}`}>
-            <div className="category">
+            <div className="category mb-4">
               <div className='d-flex justify-content-center'>
-                <img src={category.img_path} className='w-100' alt={category.name} />
+                <SmartImage src={category.img_path} className='category-img' alt={category.name || ''} />
               </div>
               <h2 className='h6 text-main text-center my-3'>{category.name}</h2>
             </div>

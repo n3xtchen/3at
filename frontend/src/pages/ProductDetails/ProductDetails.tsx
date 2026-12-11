@@ -4,6 +4,7 @@ import Slider from "react-slick";
 import { cartContext } from '../../contexts/CartContext';
 import {productContext} from '../../contexts/ProductContext';
 import toast from 'react-hot-toast';
+import SmartImage from '../../components/SmartImage/SmartImage';
 
 export default function ProductDetails() {
   let {addToCart} = useContext(cartContext);
@@ -45,7 +46,9 @@ export default function ProductDetails() {
       <div className="col-lg-4  col-md-5 col-sm-6 col-12">
         {productInfo?.images?<Slider {...settings}>
           {productInfo.images.map((image: string, i: number)=>
-            <img src={image} alt="" key={i} />
+            <div className='product-detail-img-box' key={i}>
+              <SmartImage src={image} alt={productInfo.title || ''} className='product-detail-img p-3' />
+            </div>
           )}
           </Slider>:<div className='w-100 h-100 d-flex justify-content-center align-items-center text-main fa-3x'><i className='fas fa-spinner fa-spin'></i></div>}
       </div>

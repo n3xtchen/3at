@@ -1,5 +1,6 @@
 import { createContext, ReactNode, useState } from "react";
 import { productsApi } from "../api/products";
+import { DEFAULT_IMAGE_FALLBACK, resolveDemoImageSrc } from "../utils/imageFallback";
 
 export const productContext = createContext<any>({});
 
@@ -33,9 +34,10 @@ export function ProductContextProvider({ children }: { children: ReactNode }) {
   const [productInfo, setProductInfo] = useState<Product | null>(null);
 
   const categoryImages: Record<number, string> = {
-    1: "https://images.unsplash.com/photo-1498049794561-7780e7231661?w=300", // Electronics
-    2: "https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=300", // Books
-    3: "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=300", // Smartphones
+    1: "/images/demo/category-salads.svg", // Fresh Salads
+    2: "/images/demo/category-bakery.svg", // Artisan Bakery
+    3: "/images/demo/category-beverages.svg", // Craft Beverages
+    4: "/images/demo/category-meals.svg", // Hot Meals
   };
 
   const mapProduct = (p: any): Product => ({
@@ -45,7 +47,7 @@ export function ProductContextProvider({ children }: { children: ReactNode }) {
     title: p.product_name,
     description: p.product_desc,
     price: p.product_price,
-    img_path: p.product_image,
+    img_path: resolveDemoImageSrc(p.product_image),
     ratingsAverage: 4.5,
     category_id: p.product_category_id,
     category: {
@@ -61,7 +63,7 @@ export function ProductContextProvider({ children }: { children: ReactNode }) {
         id: c.category_id,
         category_name: c.name,
         name: c.name,
-        img_path: categoryImages[c.category_id] || "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=300",
+        img_path: categoryImages[c.category_id] || DEFAULT_IMAGE_FALLBACK,
         description: c.description
       }));
       setCategories(mapped);
@@ -88,7 +90,7 @@ export function ProductContextProvider({ children }: { children: ReactNode }) {
   function getProductDetails(id: string){
     productsApi.getProduct(id).then(({data})=>{
       const product = mapProduct(data);
-      product.images = [data.product_image];
+      product.images = [resolveDemoImageSrc(data.product_image)];
       setProductInfo(product);
     }).catch(err => console.error(err));
   }

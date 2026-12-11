@@ -1,6 +1,7 @@
 import React, { useContext, useEffect, useLayoutEffect, useState } from 'react'
 import Slider from "react-slick";
 import { productContext } from '../../contexts/ProductContext';
+import SmartImage from '../SmartImage/SmartImage';
 
 export default function CategoriesSlider() {
 
@@ -54,8 +55,8 @@ export default function CategoriesSlider() {
       <h3 className='my-3'>Shop Popular <span className='text-main'>Categories</span></h3>
       {categories? 
       <Slider {...settings} className='px-2'>
-        {categories.map((category, i) => <div className='category' key={i}>
-          <img  width={'100%'} src={category.img_path} alt="" />
+        {categories.map((category, i) => <div className='category px-2' key={i}>
+          <SmartImage className='category-img' src={category.img_path} alt={category.name || ''} />
           <h4 className='h6 text-center my-2'>{category.name}</h4>
         </div>)}
       </Slider>:<div className='w-100 vh-100 d-flex justify-content-center align-items-center text-main fa-3x'><i className='fas fa-spinner fa-spin'></i></div>

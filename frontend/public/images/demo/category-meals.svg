@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="Hot Meals">
+  <rect width="400" height="300" rx="16" fill="#fff7ed"/>
+  <circle cx="200" cy="144" r="78" fill="#ffffff" stroke="#ea580c" stroke-width="5"/>
+  <circle cx="200" cy="144" r="56" fill="#ffedd5"/>
+  <path d="M164 148c12-18 28-18 40 0s28 18 38 0" stroke="#ea580c" stroke-width="6" stroke-linecap="round" fill="none"/>
+  <circle cx="182" cy="126" r="10" fill="#16a34a"/>
+  <circle cx="218" cy="126" r="10" fill="#dc2626"/>
+  <path d="M174 62c0-10 8-12 8-22M200 58c0-10 8-12 8-22M226 62c0-10 8-12 8-22" stroke="#fb923c" stroke-width="4" stroke-linecap="round" fill="none"/>
+  <text x="200" y="260" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="700" fill="#9a3412">Hot Meals</text>
+</svg>
