@@ -70,6 +70,7 @@ func SetupRouter(middlewares []gin.HandlerFunc, userHandler *handler.UserHandler
 			// Payments
 			sessionAuthed.POST("/payments/create-intent", paymentHandler.CreateIntent)
 			sessionAuthed.POST("/payments/:id/cancel", paymentHandler.Cancel)
+			sessionAuthed.POST("/payments/:id/sync", paymentHandler.Sync)
 		}
 
 		authed := v1.Group("/")

@@ -63,6 +63,13 @@ func (g *testPaymentGateway) CancelPaymentIntent(_ context.Context, paymentInten
 	return nil
 }
 
+func (g *testPaymentGateway) GetPaymentIntentStatus(_ context.Context, _ string) (string, error) {
+	if !g.configured {
+		return "", service.ErrPaymentNotConfigured
+	}
+	return "succeeded", nil
+}
+
 func (g *testPaymentGateway) ParseWebhookEvent(payload []byte, signature string) (*service.WebhookEvent, error) {
 	if !g.configured {
 		return nil, service.ErrPaymentNotConfigured

@@ -71,6 +71,18 @@ func (g *StripeGateway) CancelPaymentIntent(ctx context.Context, paymentIntentID
 	return err
 }
 
+func (g *StripeGateway) GetPaymentIntentStatus(ctx context.Context, paymentIntentID string) (string, error) {
+	if !g.IsConfigured() {
+		return "", service.ErrPaymentNotConfigured
+	}
+
+	pi, err := g.client.V1PaymentIntents.Retrieve(ctx, paymentIntentID, nil)
+	if err != nil {
+		return "", err
+	}
+	return string(pi.Status), nil
+}
+
 var ErrInvalidWebhookSignature = errors.New("invalid stripe webhook signature")
 
 func (g *StripeGateway) ParseWebhookEvent(payload []byte, signature string) (*service.WebhookEvent, error) {
