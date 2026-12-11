@@ -28,15 +28,67 @@ a , a:hover{
     color: black;
     text-decoration: none;
 }
-.category img {
-    height: 200px !important;
+.category img,
+.category-img {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: 10px;
+    display: block;
+    background-color: var(--light-color);
 }
 
-.slider  {
-    height: 400px ; 
-   
- 
-  }
+.slider {
+    height: 400px;
+    overflow: hidden;
+    border-radius: 10px;
+}
+
+.slider img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    display: block;
+}
+
+.product-img-box {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    background-color: #f8f9fa;
+    border-radius: 8px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 0.5rem;
+}
+
+.product-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
+
+.product-detail-img-box {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    max-height: 440px;
+    background-color: #f8f9fa;
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.product-detail-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
 .product:hover
 {   
     box-shadow: var(--shadow);
@@ -165,11 +217,7 @@ text-align: center !important;
     color: var(--main-color);
   
 }
-.category img {
-    border-radius: 10px;
-    width: 210px !important;
-
-}
+/* category img styles unified above */
 .not-availbale{
     padding: 30px;
     border-bottom: #4dce4d solid 2px;
@@ -209,7 +257,9 @@ text-align: center !important;
         font-size: 14px;
       }
       .cart-img {
-        width: 30% !important;
+        width: 56px !important;
+        height: 56px !important;
+        min-width: 56px !important;
       }
       .cash{
         width: 100% !important;
@@ -236,7 +286,9 @@ text-align: center !important;
         height: 300px ;
       }
       .cart-img {
-        width: 20% !important;
+        width: 64px !important;
+        height: 64px !important;
+        min-width: 64px !important;
       }
       .form{
         width: 90% !important;
@@ -276,7 +328,13 @@ text-align: center !important;
    
   }
   .cart-img {
-    width: 10%;
+    width: 72px;
+    height: 72px;
+    min-width: 72px;
+    object-fit: contain;
+    background-color: #f8f9fa;
+    border-radius: 8px;
+    padding: 4px;
   }
   .b{
     font-size: 28px !important;

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Truffle Mushroom Pasta">
+  <rect width="400" height="400" rx="24" fill="#fff7ed"/>
+  <circle cx="200" cy="196" r="110" fill="#ffffff" stroke="#ea580c" stroke-width="6"/>
+  <circle cx="200" cy="196" r="84" fill="#fef3c7"/>
+  <path d="M140 198c24-28 48-28 60 0s36 28 60 0" stroke="#f59e0b" stroke-width="10" stroke-linecap="round" fill="none"/>
+  <path d="M148 178c20-20 40-20 52 0s32 20 52 0" stroke="#d97706" stroke-width="8" stroke-linecap="round" fill="none"/>
+  <circle cx="176" cy="176" r="12" fill="#78350f"/>
+  <circle cx="222" cy="184" r="12" fill="#78350f"/>
+  <circle cx="200" cy="162" r="9" fill="#16a34a"/>
+  <text x="200" y="356" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="600" fill="#9a3412">Truffle Mushroom Pasta</text>
+</svg>

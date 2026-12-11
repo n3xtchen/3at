@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Avocado Quinoa Bowl">
+  <defs>
+    <linearGradient id="bg-bowl" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f0fdf4"/>
+      <stop offset="100%" stop-color="#dcfce7"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="400" rx="24" fill="url(#bg-bowl)"/>
+  <path d="M84 196c0 68 52 108 116 108s116-40 116-108H84z" fill="#ffffff" stroke="#0aad0a" stroke-width="6"/>
+  <ellipse cx="200" cy="196" rx="116" ry="26" fill="#bbf7d0"/>
+  <ellipse cx="152" cy="176" rx="34" ry="20" transform="rotate(-18 152 176)" fill="#4ade80"/>
+  <circle cx="150" cy="176" r="9" fill="#78350f"/>
+  <circle cx="212" cy="168" r="24" fill="#facc15"/>
+  <circle cx="250" cy="184" r="16" fill="#ef4444"/>
+  <circle cx="192" cy="192" r="12" fill="#15803d"/>
+  <text x="200" y="356" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="600" fill="#166534">Avocado Quinoa Bowl</text>
+</svg>

@@ -1,6 +1,7 @@
 import { useContext, useState } from 'react'
 import toast from 'react-hot-toast'
 import { CartItem, cartContext } from '../../contexts/CartContext'
+import SmartImage from '../../components/SmartImage/SmartImage'
 
 export default function CartItemView(cartItem: CartItem) {
 
@@ -37,7 +38,7 @@ export default function CartItemView(cartItem: CartItem) {
 
   return <div className='row justify-content-around  my-2 px-0 py-4 cart-item align-items-center py-2 border-bottom'>
      <div className="col-lg-10 col-md-8 col-6 d-flex align-items-center">
-       <img src={product.img_path} className='cart-img mx-2' alt="" />
+       <SmartImage src={product.img_path} className='cart-img mx-2' alt={product.title || ''} />
        <div>
          <h6>{product.title.split(" ").slice(0,2).join(" ")}</h6>
          <h6 className='text-main'>price : {product.price}</h6>

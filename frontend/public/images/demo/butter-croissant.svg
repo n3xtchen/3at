@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Butter Croissant Box">
+  <defs>
+    <linearGradient id="bg-croissant" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fffbeb"/>
+      <stop offset="100%" stop-color="#fde68a"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="400" rx="24" fill="url(#bg-croissant)"/>
+  <ellipse cx="200" cy="248" rx="120" ry="24" fill="#ffffff" fill-opacity="0.75"/>
+  <path d="M98 206c20-58 76-86 102-86s82 28 102 86c-18 18-46 22-66 10-22 10-50 10-72 0-20 12-48 8-66-10z" fill="#d97706"/>
+  <path d="M156 128c-6 26-6 60 0 88M200 120v96M244 128c6 26 6 60 0 88" stroke="#fef3c7" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <text x="200" y="356" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="600" fill="#92400e">Butter Croissant Box</text>
+</svg>

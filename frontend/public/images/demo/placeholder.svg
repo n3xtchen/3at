@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="FreshCart Product">
+  <rect width="400" height="400" rx="24" fill="#f0f3f2"/>
+  <rect x="120" y="110" width="160" height="140" rx="16" fill="#ffffff" stroke="#cbd5e1" stroke-width="4"/>
+  <circle cx="164" cy="154" r="14" fill="#0aad0a" fill-opacity="0.35"/>
+  <path d="M136 226l44-46 34 32 24-22 26 36H136z" fill="#0aad0a" fill-opacity="0.7"/>
+  <text x="200" y="302" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="600" fill="#475569">FreshCart Demo</text>
+</svg>

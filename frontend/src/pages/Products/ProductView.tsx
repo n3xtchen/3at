@@ -5,6 +5,7 @@ import toast from 'react-hot-toast'
 import { cartContext } from '../../contexts/CartContext'
 import { wishlistContext } from '../../contexts/WishListContext'
 import { Product } from '../../contexts/ProductContext'
+import SmartImage from '../../components/SmartImage/SmartImage'
 
 export default function ProductView(prod: Product) {
 
@@ -91,7 +92,9 @@ export default function ProductView(prod: Product) {
         <i onClick={()=>addProductToWishList(product.id)} className="fa-solid fa-heart position-absolute top-0  end-0 p-1 "></i>
       }
       <Link to={`/productDetails/${product.id}`}>
-        <img src={product.img_path} alt="" className='w-100 p-2' />
+        <div className='product-img-box'>
+          <SmartImage src={product.img_path} alt={product.title || product.name || ''} className='product-img p-2' />
+        </div>
         <span className='text-main font-sm fw-bold'>{product.category?.category_name}</span>
         <h3 className='h6'>{product.title.split(" ").slice(0,2).join(" ")}</h3>
         <div className='d-flex justify-content-between'>

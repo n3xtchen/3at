@@ -22,12 +22,12 @@ export default function MainSlider() {
   };
   return <>
   <Slider {...settings} className='mt-5 py-2 px-2'>
-   <div className='slider'><img className='w-100'  src={slider1} alt="" /></div>
-   <div className='slider'><img className='w-100'  src={slider2} alt="" /></div>
-   <div className='slider'><img className='w-100'  src={slider3} alt="" /></div>
-   <div className='slider'><img className='w-100'  src={slider4} alt="" /></div>
-   <div className='slider'><img className='w-100'  src={slider5} alt="" /></div>
-   <div className='slider'><img className='w-100'  src={slider6} alt="" /></div>
+   <div className='slider'><img className='w-100' src={slider1} alt="FreshCart featured groceries" /></div>
+   <div className='slider'><img className='w-100' src={slider2} alt="FreshCart seasonal offers" /></div>
+   <div className='slider'><img className='w-100' src={slider3} alt="FreshCart daily essentials" /></div>
+   <div className='slider'><img className='w-100' src={slider4} alt="FreshCart grocery banner" /></div>
+   <div className='slider'><img className='w-100' src={slider5} alt="FreshCart fresh market" /></div>
+   <div className='slider'><img className='w-100' src={slider6} alt="FreshCart special deals" /></div>
     </Slider>
   
   </>
