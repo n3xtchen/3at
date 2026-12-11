@@ -28,6 +28,7 @@ type PaymentGateway interface {
 	IsConfigured() bool
 	CreatePaymentIntent(ctx context.Context, amountCents int64, currency string, orderID int, orderNumber string) (*PaymentIntentResult, error)
 	CancelPaymentIntent(ctx context.Context, paymentIntentID string) error
+	GetPaymentIntentStatus(ctx context.Context, paymentIntentID string) (string, error)
 	ParseWebhookEvent(payload []byte, signature string) (*WebhookEvent, error)
 }
 
@@ -41,6 +42,7 @@ type CreatePaymentResult struct {
 type PaymentService interface {
 	CreatePaymentIntent(ctx context.Context, order *e.Order) (*CreatePaymentResult, error)
 	CancelOrderPayment(ctx context.Context, buyerID, orderID int) error
+	SyncOrderPayment(ctx context.Context, buyerID, orderID int) error
 	HandleWebhook(ctx context.Context, payload []byte, signature string) error
 }
 
@@ -141,6 +143,81 @@ func (s *PaymentServiceImp) CancelOrderPayment(ctx context.Context, buyerID, ord
 	})
 }
 
+func (s *PaymentServiceImp) SyncOrderPayment(ctx context.Context, buyerID, orderID int) error {
+	if buyerID <= 0 || orderID <= 0 {
+		return ErrOrderNotFound
+	}
+
+	var orderModel m.Order
+	if err := s.db.WithContext(ctx).First(&orderModel, orderID).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return ErrOrderNotFound
+		}
+		return err
+	}
+
+	if int(orderModel.BuyerID) != buyerID {
+		return ErrOrderNotFound
+	}
+
+	if e.OrderStatus(orderModel.Status) != e.OrderStatusUnpaid {
+		return nil
+	}
+
+	if orderModel.PaymentIntentID == nil || *orderModel.PaymentIntentID == "" || s.gateway == nil || !s.gateway.IsConfigured() {
+		return nil
+	}
+
+	status, err := s.gateway.GetPaymentIntentStatus(ctx, *orderModel.PaymentIntentID)
+	if err != nil {
+		return err
+	}
+
+	if status != "succeeded" && status != "canceled" {
+		return nil
+	}
+
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var lockedOrder m.Order
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Preload("Items").
+			First(&lockedOrder, orderID).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrOrderNotFound
+			}
+			return err
+		}
+
+		if int(lockedOrder.BuyerID) != buyerID {
+			return ErrOrderNotFound
+		}
+
+		if e.OrderStatus(lockedOrder.Status) != e.OrderStatusUnpaid {
+			return nil
+		}
+
+		switch status {
+		case "succeeded":
+			return markOrderPaidTx(tx, &lockedOrder)
+		case "canceled":
+			return cancelOrderTx(tx, &lockedOrder)
+		default:
+			return nil
+		}
+	})
+}
+
+func markOrderPaidTx(tx *gorm.DB, orderModel *m.Order) error {
+	if e.OrderStatus(orderModel.Status) != e.OrderStatusUnpaid {
+		return nil
+	}
+	now := time.Now()
+	return tx.Model(orderModel).Updates(map[string]interface{}{
+		"status":  uint(e.OrderStatusPaid),
+		"paid_at": &now,
+	}).Error
+}
+
 func (s *PaymentServiceImp) HandleWebhook(ctx context.Context, payload []byte, signature string) error {
 	if s.gateway == nil {
 		return ErrPaymentNotConfigured
@@ -168,17 +245,7 @@ func (s *PaymentServiceImp) HandleWebhook(ctx context.Context, payload []byte, s
 
 		switch event.Type {
 		case "payment_intent.succeeded":
-			if e.OrderStatus(orderModel.Status) == e.OrderStatusPaid {
-				return nil
-			}
-			if e.OrderStatus(orderModel.Status) != e.OrderStatusUnpaid {
-				return nil
-			}
-			now := time.Now()
-			return tx.Model(&orderModel).Updates(map[string]interface{}{
-				"status":  uint(e.OrderStatusPaid),
-				"paid_at": &now,
-			}).Error
+			return markOrderPaidTx(tx, &orderModel)
 
 		case "payment_intent.canceled", "payment_intent.payment_failed":
 			if e.OrderStatus(orderModel.Status) != e.OrderStatusUnpaid {

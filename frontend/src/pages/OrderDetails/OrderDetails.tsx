@@ -1,20 +1,41 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ordersApi } from '../../api/orders';
+import { paymentsApi } from '../../api/payments';
 import type { OrderDto } from '../../types/api';
 
 function renderOrderStatus(status: number) {
   switch (status) {
     case 2:
-      return <span className='bg-main text-center text-white py-2 btn'>Paid</span>;
+      return (
+        <span className="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+          Paid
+        </span>
+      );
     case 3:
-      return <span className='bg-secondary text-center text-white py-2 btn'>Cancelled</span>;
+      return (
+        <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
+          Cancelled
+        </span>
+      );
     case 4:
-      return <span className='bg-info text-center text-white py-2 btn'>Refunded</span>;
+      return (
+        <span className="inline-flex items-center rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700">
+          Refunded
+        </span>
+      );
     case 5:
-      return <span className='bg-success text-center text-white py-2 btn'>Completed</span>;
+      return (
+        <span className="inline-flex items-center rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
+          Completed
+        </span>
+      );
     default:
-      return <span className='bg-warning text-center text-dark py-2 btn'>Unpaid</span>;
+      return (
+        <span className="inline-flex items-center rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
+          Unpaid
+        </span>
+      );
   }
 }
 
@@ -43,7 +64,17 @@ export default function OrderDetails() {
 
       try {
         const { data } = await ordersApi.detail(orderId);
-        setOrder(data);
+        if (data.status === 1) {
+          try {
+            await paymentsApi.sync(orderId);
+            const refreshed = await ordersApi.detail(orderId);
+            setOrder(refreshed.data);
+          } catch {
+            setOrder(data);
+          }
+        } else {
+          setOrder(data);
+        }
       } catch {
         setError('Order not found');
         setOrder(null);
@@ -65,67 +96,87 @@ export default function OrderDetails() {
 
   if (isLoading) {
     return (
-      <div className='w-100 vh-100 d-flex justify-content-center align-items-center text-main fa-3x'>
-        <i className='fas fa-spinner fa-spin'></i>
+      <div className="flex min-h-[50vh] items-center justify-center text-3xl text-emerald-600">
+        <i className="fas fa-spinner fa-spin" />
       </div>
     );
   }
 
   if (error || !order) {
     return (
-      <div className='mt-5 text-center'>
-        <div className='alert alert-warning d-inline-block px-4 py-3'>
-          <p className='mb-2'>{error || 'Order not found'}</p>
-          <Link to='/allorders' className='btn bg-main text-white'>
-            Back to Orders
-          </Link>
-        </div>
+      <div className="mx-auto my-12 max-w-md rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center text-amber-900">
+        <p className="mb-4 font-semibold">{error || 'Order not found'}</p>
+        <Link
+          to="/allorders"
+          className="inline-block rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+        >
+          Back to Orders
+        </Link>
       </div>
     );
   }
 
   return (
-    <div className='mt-5 order-details'>
-      <h2>Order Details</h2>
-      <h3 className='h6 text-main'>Total Order Price : {order.amount}</h3>
-      <div className='d-flex align-items-center gap-3 my-2'>
-        {renderOrderStatus(order.status)}
-        {order.status === 1 && (
-          <button
-            type='button'
-            className='btn btn-outline-secondary btn-sm'
-            disabled={isRefreshing}
-            onClick={() => loadOrder(true)}
-          >
-            {isRefreshing ? '刷新中...' : '刷新订单状态'}
-          </button>
-        )}
+    <section className="mx-auto max-w-4xl">
+      <div className="mb-4">
+        <Link to="/allorders" className="text-sm font-semibold text-emerald-600 hover:text-emerald-700">
+          ← Back to Orders
+        </Link>
       </div>
-      {order.status === 1 && (
-        <p className='text-muted small mb-3'>
-          订单当前为未支付状态；如果您刚完成在线支付，请稍候点击“刷新订单状态”同步最新结果。
-        </p>
-      )}
 
-      {order.items.map((product) => (
-        <div
-          key={product.id ?? product.product_id}
-          className='row justify-content-around my-2 px-0 py-4 cart-item align-items-center py-2 border-bottom'
-        >
-          <div className='col-lg-10 col-md-8 col-6 d-flex align-items-center'>
-            <div className='cart-img mx-2 d-flex align-items-center justify-content-center bg-light'>
-              <i className='fa-solid fa-box text-main'></i>
-            </div>
-            <div>
-              <h6>{product.product_name}</h6>
-              <h6 className='text-main'>price : {product.price}</h6>
-            </div>
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-5">
+          <div>
+            <h2 className="text-2xl font-bold text-slate-900">Order Details</h2>
+            <p className="mt-1 text-sm font-semibold text-emerald-600">
+              Total Order Price : {order.amount}
+            </p>
           </div>
-          <div className='col-lg-2 col-md-4 col-6'>
-            <h6 className='text-main h5'>count : {product.quantity}</h6>
+          <div className="flex items-center gap-3">
+            {renderOrderStatus(order.status)}
+            {order.status === 1 && (
+              <button
+                type="button"
+                className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                disabled={isRefreshing}
+                onClick={() => loadOrder(true)}
+              >
+                {isRefreshing ? '刷新中...' : '刷新订单状态'}
+              </button>
+            )}
           </div>
         </div>
-      ))}
-    </div>
+
+        {order.status === 1 && (
+          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+            订单当前为未支付状态；如果您刚完成在线支付，请稍候点击“刷新订单状态”同步最新结果。
+          </div>
+        )}
+
+        <div className="mt-6 divide-y divide-slate-100">
+          {order.items.map((product) => (
+            <div
+              key={product.id ?? product.product_id}
+              className="flex flex-col justify-between gap-4 py-4 sm:flex-row sm:items-center"
+            >
+              <div className="flex items-center gap-4">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-emerald-600">
+                  <i className="fa-solid fa-box text-lg" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">{product.product_name}</h3>
+                  <p className="mt-0.5 text-xs font-medium text-emerald-600">
+                    price : {product.price}
+                  </p>
+                </div>
+              </div>
+              <div className="text-sm font-semibold text-slate-700 sm:text-right">
+                <span>Count : {product.quantity}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }

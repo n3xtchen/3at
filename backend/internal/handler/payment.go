@@ -66,6 +66,26 @@ func (h *PaymentHandler) Cancel(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Order payment canceled"})
 }
 
+func (h *PaymentHandler) Sync(c *gin.Context) {
+	userID, ok := currentOrderUserID(c)
+	if !ok {
+		return
+	}
+
+	orderID, err := strconv.Atoi(c.Param("id"))
+	if err != nil || orderID <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid order ID"})
+		return
+	}
+
+	if err := h.PaymentService.SyncOrderPayment(c.Request.Context(), userID, orderID); err != nil {
+		writeServiceError(c, err, "Failed to sync payment status")
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "Order payment synced"})
+}
+
 func (h *PaymentHandler) Webhook(c *gin.Context) {
 	payload, err := io.ReadAll(io.LimitReader(c.Request.Body, 1<<20))
 	if err != nil {

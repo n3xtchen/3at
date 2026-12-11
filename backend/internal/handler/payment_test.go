@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/gin-gonic/gin"
 	e "github.com/n3xtchen/gin-3at/internal/domain/entity"
 	"github.com/n3xtchen/gin-3at/internal/infrastructure/payment"
 	"github.com/n3xtchen/gin-3at/internal/service"
@@ -15,6 +16,7 @@ import (
 type mockPaymentService struct {
 	createErr  error
 	cancelErr  error
+	syncErr    error
 	webhookErr error
 }
 
@@ -32,6 +34,10 @@ func (m *mockPaymentService) CreatePaymentIntent(_ context.Context, order *e.Ord
 
 func (m *mockPaymentService) CancelOrderPayment(_ context.Context, _, _ int) error {
 	return m.cancelErr
+}
+
+func (m *mockPaymentService) SyncOrderPayment(_ context.Context, _, _ int) error {
+	return m.syncErr
 }
 
 func (m *mockPaymentService) HandleWebhook(_ context.Context, _ []byte, _ string) error {
@@ -79,6 +85,41 @@ func TestPaymentHandler(t *testing.T) {
 		h.Cancel(ctx)
 		if w.Code != http.StatusBadRequest {
 			t.Fatalf("expected 400, got %d", w.Code)
+		}
+	})
+
+	t.Run("Sync returns 400 on invalid order id", func(t *testing.T) {
+		h := NewPaymentHandler(&mockPaymentService{})
+		w := httptest.NewRecorder()
+		ctx := GetTestGinContext(w)
+		ctx.Set("userID", 1)
+		h.Sync(ctx)
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400, got %d", w.Code)
+		}
+	})
+
+	t.Run("Sync returns 200 on success", func(t *testing.T) {
+		h := NewPaymentHandler(&mockPaymentService{})
+		w := httptest.NewRecorder()
+		ctx := GetTestGinContext(w)
+		ctx.Set("userID", 1)
+		ctx.Params = gin.Params{{Key: "id", Value: "42"}}
+		h.Sync(ctx)
+		if w.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d", w.Code)
+		}
+	})
+
+	t.Run("Sync returns 404 when order not found", func(t *testing.T) {
+		h := NewPaymentHandler(&mockPaymentService{syncErr: service.ErrOrderNotFound})
+		w := httptest.NewRecorder()
+		ctx := GetTestGinContext(w)
+		ctx.Set("userID", 1)
+		ctx.Params = gin.Params{{Key: "id", Value: "42"}}
+		h.Sync(ctx)
+		if w.Code != http.StatusNotFound {
+			t.Fatalf("expected 404, got %d", w.Code)
 		}
 	})
 }
