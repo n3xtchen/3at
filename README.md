@@ -26,9 +26,9 @@ go run ./cmd/db
 go run ./cmd/server
 ```
 
-后端默认监听 `http://127.0.0.1:8080`。首次启动或模型变更后先执行 `go run ./cmd/db` 初始化表结构，再执行 `go run ./cmd/server`。
+后端默认监听 `http://127.0.0.1:8080`。首次启动或模型变更后先执行 `go run ./cmd/db` 初始化表结构，再执行 `go run ./cmd/server`；如需在启动时自动建表并写入内置测试数据（表为空时），可使用 `go run ./cmd/server --seed`、设置 `APP_SEED_DATA=true`，或在根目录运行 `make dev-seed` / `make backend-dev-seed`。
 
-也可在仓库根目录通过 [`Makefile`](Makefile) 执行常用命令（如 `make frontend-dev`、`make frontend-test`、`make backend-dev`）。
+也可在仓库根目录通过 [`Makefile`](Makefile) 执行常用命令（如 `make dev`、`make dev-seed`、`make frontend-dev`、`make frontend-test`、`make backend-dev`）。
 
 ## 可用命令
 

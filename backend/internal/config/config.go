@@ -10,12 +10,13 @@ import (
 )
 
 type Config struct {
-	Port   string `env:"APP_PORT" envDefault:"8080"`
-	Env    string `env:"APP_ENV" envDefault:"development"`
-	Secret string `env:"APP_SECRET"`
-	MySQL  MySQLConfig
-	Redis  RedisConfig
-	Stripe StripeConfig
+	Port     string `env:"APP_PORT" envDefault:"8080"`
+	Env      string `env:"APP_ENV" envDefault:"development"`
+	Secret   string `env:"APP_SECRET"`
+	SeedData bool   `env:"APP_SEED_DATA" envDefault:"false"`
+	MySQL    MySQLConfig
+	Redis    RedisConfig
+	Stripe   StripeConfig
 }
 
 type StripeConfig struct {

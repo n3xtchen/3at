@@ -4,6 +4,23 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
+SEED_FLAG=""
+for arg in "$@"; do
+  case "$arg" in
+    --seed)
+      SEED_FLAG="--seed"
+      ;;
+    *)
+      echo "Unknown option: $arg" >&2
+      exit 1
+      ;;
+  esac
+done
+
+if [[ "${SEED_DATA:-false}" == "true" || "${APP_SEED_DATA:-false}" == "true" ]]; then
+  SEED_FLAG="--seed"
+fi
+
 PIDS=()
 
 cleanup() {
@@ -40,7 +57,10 @@ fi
 
 # 2. Go Backend
 echo "[backend] Starting Gin server on http://127.0.0.1:8080 ..."
-(cd "$ROOT_DIR/backend" && go run ./cmd/server) &
+if [[ -n "$SEED_FLAG" ]]; then
+  echo "[backend] Test data seeding enabled (--seed)."
+fi
+(cd "$ROOT_DIR/backend" && go run ./cmd/server ${SEED_FLAG:+"$SEED_FLAG"}) &
 PIDS+=($!)
 
 # 3. Vite Frontend

@@ -1,6 +1,9 @@
 package main
 
 import (
+	"flag"
+	"log"
+
 	"github.com/gin-contrib/sessions/cookie"
 
 	conf "github.com/n3xtchen/gin-3at/internal/config"
@@ -9,6 +12,7 @@ import (
 	"github.com/n3xtchen/gin-3at/internal/infrastructure/payment"
 	"github.com/n3xtchen/gin-3at/internal/pkg"
 	"github.com/n3xtchen/gin-3at/internal/router"
+	"github.com/n3xtchen/gin-3at/internal/seed"
 	"github.com/n3xtchen/gin-3at/internal/service"
 
 	shared "github.com/n3xtchen/gin-3at/internal/infrastructure/shared"
@@ -31,12 +35,23 @@ import (
 // @externalDocs.description  OpenAPI
 // @externalDocs.url          https://swagger.io/resources/open-api/
 func main() {
+	seedFlag := flag.Bool("seed", false, "Auto-migrate and seed initial test data when tables are empty")
+	flag.Parse()
 
 	appConf := conf.InitConfig()
 
 	// Initialize Database
 	mysqlConf := appConf.MySQL
 	db := pkg.InitMySQL(mysqlConf.User, mysqlConf.Password, mysqlConf.Host, mysqlConf.Port, mysqlConf.Database)
+	if *seedFlag || appConf.SeedData {
+		if appConf.Env == "production" {
+			log.Fatal("Refusing to seed test data in production environment.")
+		}
+		if err := seed.AutoMigrateAndSeed(db); err != nil {
+			log.Fatalf("Failed to seed database: %v", err)
+		}
+		log.Println("Test data migration and seeding completed.")
+	}
 	redisConf := appConf.Redis
 	cache := pkg.InitCache(redisConf.Host, redisConf.Port, redisConf.Password, redisConf.Database)
 
