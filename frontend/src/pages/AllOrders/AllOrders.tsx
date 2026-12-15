@@ -2,6 +2,7 @@ import { useContext, useEffect, useLayoutEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { cartContext } from '../../contexts/CartContext';
 import type { OrderDto } from '../../types/api';
+import { formatCents } from '../../utils/currency';
 
 function getOrderStatusBadge(status: number) {
   switch (status) {
@@ -127,7 +128,7 @@ export default function AllOrders({ changeHref }: { changeHref: (value: string) 
 
               <div className="flex items-center justify-between gap-4 sm:justify-end">
                 <div className="text-left sm:text-right">
-                  <div className="text-base font-bold text-slate-900">${order.amount}</div>
+                  <div className="text-base font-bold text-slate-900">{formatCents(order.total_cents)}</div>
                   <span className="text-xs font-semibold text-emerald-600">View Details →</span>
                 </div>
               </div>

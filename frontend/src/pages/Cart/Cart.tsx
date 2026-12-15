@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom';
 
 import CartItemView from './CartItemView';
 import { CartItem, cartContext } from '../../contexts/CartContext';
+import { formatCents } from '../../utils/currency';
 
 export default function Cart({ changeHref }: { changeHref: (value: string) => void }) {
-  const [totalCartPrice, setTotalCartPrice] = useState(0);
+  const [totalCartCents, setTotalCartCents] = useState(0);
   const { cartItems, numOfCartItems } = useContext(cartContext);
 
   useLayoutEffect(() => {
@@ -14,9 +15,9 @@ export default function Cart({ changeHref }: { changeHref: (value: string) => vo
 
   useEffect(() => {
     if (Array.isArray(cartItems)) {
-      setTotalCartPrice(
+      setTotalCartCents(
         cartItems
-          .map((item: CartItem) => item.price * item.num)
+          .map((item: CartItem) => item.unit_price_cents * item.num)
           .reduce((sum: number, current: number) => sum + current, 0)
       );
     }
@@ -71,7 +72,7 @@ export default function Cart({ changeHref }: { changeHref: (value: string) => vo
             <div className="mt-4 space-y-2.5 text-sm">
               <div className="flex justify-between text-slate-600">
                 <span>Subtotal</span>
-                <span>${totalCartPrice.toFixed(2)}</span>
+                <span>{formatCents(totalCartCents)}</span>
               </div>
               <div className="flex justify-between text-slate-600">
                 <span>Shipping</span>
@@ -79,7 +80,7 @@ export default function Cart({ changeHref }: { changeHref: (value: string) => vo
               </div>
               <div className="flex justify-between border-t border-slate-100 pt-3 text-base font-bold text-slate-900">
                 <span>Total Cart Price</span>
-                <span className="text-emerald-700">${totalCartPrice.toFixed(2)}</span>
+                <span className="text-emerald-700">{formatCents(totalCartCents)}</span>
               </div>
             </div>
 

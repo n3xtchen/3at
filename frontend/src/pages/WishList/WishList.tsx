@@ -1,6 +1,6 @@
 import { useContext, useEffect, useLayoutEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { wishlistContext } from '../../contexts/WishListContext';
+import { FavoriteItem, wishlistContext } from '../../contexts/WishListContext';
 import { Product } from '../../contexts/ProductContext';
 import ProductView from '../Products/ProductView';
 
@@ -52,9 +52,25 @@ export default function WishList({ changeHref }: { changeHref: (value: string) =
         <p className="mt-1 text-sm text-slate-500">Your saved items ready to add to cart.</p>
       </div>
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-        {wishItems.map((product: Product, i: number) => (
-          <ProductView key={product.id ?? i} {...product} />
-        ))}
+        {wishItems.map((fav: FavoriteItem, i: number) => {
+          const mappedProduct: Product = {
+            id: fav.product_id,
+            item_code: fav.item_code || '',
+            category_id: fav.category_id,
+            category: fav.category || { id: fav.category_id, category_name: '' },
+            name: fav.name,
+            title: fav.title,
+            description: fav.description,
+            translations: fav.translations,
+            default_price_cents: fav.price_cents,
+            img_path: fav.img_path,
+            is_spicy: false,
+            is_available: true,
+            ratingsAverage: 4.8,
+            variants: [],
+          };
+          return <ProductView key={fav.product_id ?? i} {...mappedProduct} />;
+        })}
       </div>
     </section>
   );

@@ -28,9 +28,14 @@ func TestCartIntegration(t *testing.T) {
 		t.Fatalf("expected unauthenticated cart request to return 401, got %d", unauthorized.Code)
 	}
 
-	created := performJSONRequest(http.MethodPost, "/api/v1/carts/create", map[string]int{
-		"product_id": 1,
+	// Variant 7: A1 Fried Shrimp & Crab Stick (850 cents) + happy_meal_side option 10 (w. Fried Rice +75 cents)
+	created := performJSONRequest(http.MethodPost, "/api/v1/carts/create", map[string]any{
+		"variant_id": 7,
 		"quantity":   2,
+		"selected_modifiers": []map[string]uint{
+			{"group_id": 5, "option_id": 10},
+		},
+		"special_instructions": "  extra   crispy  ",
 	}, loginCookie)
 	if created.Code != http.StatusCreated {
 		t.Fatalf("expected cart item creation to return 201, got %d: %s", created.Code, created.Body.String())
@@ -40,13 +45,18 @@ func TestCartIntegration(t *testing.T) {
 	if err := json.Unmarshal(created.Body.Bytes(), &item); err != nil {
 		t.Fatalf("failed to decode created cart item: %v", err)
 	}
-	if item.ProductID != 1 || item.Quantity != 2 {
+	if item.VariantID != 7 || item.Quantity != 2 || item.UnitPriceCents != 925 || item.SubtotalCents != 1850 {
 		t.Fatalf("unexpected cart item: %+v", item)
 	}
 
-	duplicate := performJSONRequest(http.MethodPost, "/api/v1/carts/create", map[string]int{
-		"product_id": 1,
+	// 相同选项 + 规范化后等价的备注 -> 去重累加
+	duplicate := performJSONRequest(http.MethodPost, "/api/v1/carts/create", map[string]any{
+		"variant_id": 7,
 		"quantity":   1,
+		"selected_modifiers": []map[string]uint{
+			{"group_id": 5, "option_id": 10},
+		},
+		"special_instructions": "extra crispy",
 	}, loginCookie)
 	if duplicate.Code != http.StatusCreated {
 		t.Fatalf("expected duplicate cart add to return 201, got %d: %s", duplicate.Code, duplicate.Body.String())
@@ -59,6 +69,33 @@ func TestCartIntegration(t *testing.T) {
 		t.Fatalf("duplicate cart add should increment existing item: %+v", duplicateItem)
 	}
 
+	// 同规格不同选项 (option 9: Plain +0) -> 拆成独立购物车行
+	distinct := performJSONRequest(http.MethodPost, "/api/v1/carts/create", map[string]any{
+		"variant_id": 7,
+		"quantity":   1,
+		"selected_modifiers": []map[string]uint{
+			{"group_id": 5, "option_id": 9},
+		},
+	}, loginCookie)
+	if distinct.Code != http.StatusCreated {
+		t.Fatalf("expected distinct modifier cart add to return 201, got %d: %s", distinct.Code, distinct.Body.String())
+	}
+	var distinctItem dto.CartItemRes
+	_ = json.Unmarshal(distinct.Body.Bytes(), &distinctItem)
+	if distinctItem.ID == item.ID || distinctItem.UnitPriceCents != 850 {
+		t.Fatalf("distinct modifier selection should create separate cart row: %+v", distinctItem)
+	}
+
+	// 缺少必选修饰项 -> 400
+	missingMod := performJSONRequest(http.MethodPost, "/api/v1/carts/create", map[string]any{
+		"variant_id": 7,
+		"quantity":   1,
+	}, loginCookie)
+	if missingMod.Code != http.StatusBadRequest {
+		t.Fatalf("expected missing required modifier to return 400, got %d", missingMod.Code)
+	}
+
+	// 更新数量
 	updated := performJSONRequest(http.MethodPost, "/api/v1/carts/update", map[string]int{
 		"item_id":  item.ID,
 		"quantity": 3,
@@ -67,6 +104,7 @@ func TestCartIntegration(t *testing.T) {
 		t.Fatalf("expected cart update to return 200, got %d: %s", updated.Code, updated.Body.String())
 	}
 
+	// 其他用户不能修改他人购物车
 	register := performJSONRequest(http.MethodPost, "/api/v1/users/register", map[string]string{
 		"username": "cart_other",
 		"password": "password123",
@@ -92,19 +130,23 @@ func TestCartIntegration(t *testing.T) {
 	if err := json.Unmarshal(listed.Body.Bytes(), &cart); err != nil {
 		t.Fatalf("failed to decode cart: %v", err)
 	}
-	if len(cart.Items) != 1 || cart.TotalQuantity != 3 {
+	// 3*925 + 1*850 = 3625 cents
+	if len(cart.Items) != 2 || cart.TotalQuantity != 4 || cart.SubtotalCents != 3625 {
 		t.Fatalf("unexpected cart response: %+v", cart)
 	}
 
-	deleted := performJSONRequest(http.MethodPost, "/api/v1/carts/delete", map[string]int{"item_id": item.ID}, loginCookie)
-	if deleted.Code != http.StatusOK {
-		t.Fatalf("expected cart delete to return 200, got %d: %s", deleted.Code, deleted.Body.String())
+	for _, id := range []int{item.ID, distinctItem.ID} {
+		deleted := performJSONRequest(http.MethodPost, "/api/v1/carts/delete", map[string]int{"item_id": id}, loginCookie)
+		if deleted.Code != http.StatusOK {
+			t.Fatalf("expected cart delete to return 200, got %d: %s", deleted.Code, deleted.Body.String())
+		}
 	}
 }
 
 func TestFavoriteIntegration(t *testing.T) {
+	// Product 4 (L17 General Tso's Chicken) 默认规格是 Dinner Platter (1150 cents)
 	for attempt := 0; attempt < 2; attempt++ {
-		created := performJSONRequest(http.MethodPost, "/api/v1/favorites/create", map[string]int{"product_id": 2}, loginCookie)
+		created := performJSONRequest(http.MethodPost, "/api/v1/favorites/create", map[string]int{"product_id": 4}, loginCookie)
 		if created.Code != http.StatusCreated {
 			t.Fatalf("expected favorite creation to return 201, got %d: %s", created.Code, created.Body.String())
 		}
@@ -118,11 +160,11 @@ func TestFavoriteIntegration(t *testing.T) {
 	if err := json.Unmarshal(listed.Body.Bytes(), &favorites); err != nil {
 		t.Fatalf("failed to decode favorites: %v", err)
 	}
-	if favorites.Total != 1 || len(favorites.Items) != 1 {
-		t.Fatalf("duplicate favorite should be idempotent: %+v", favorites)
+	if favorites.Total != 1 || len(favorites.Items) != 1 || favorites.Items[0].PriceCents != 1150 || favorites.Items[0].DefaultVariantID != 6 {
+		t.Fatalf("favorite should return default variant price (1150 cents): %+v", favorites)
 	}
 
-	deleted := performJSONRequest(http.MethodPost, "/api/v1/favorites/delete", map[string]int{"product_id": 2}, loginCookie)
+	deleted := performJSONRequest(http.MethodPost, "/api/v1/favorites/delete", map[string]int{"product_id": 4}, loginCookie)
 	if deleted.Code != http.StatusOK {
 		t.Fatalf("expected favorite delete to return 200, got %d: %s", deleted.Code, deleted.Body.String())
 	}

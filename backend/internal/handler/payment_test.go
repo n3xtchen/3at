@@ -27,7 +27,7 @@ func (m *mockPaymentService) CreatePaymentIntent(_ context.Context, order *e.Ord
 	return &service.CreatePaymentResult{
 		OrderID:      12,
 		OrderNumber:  "ORD-12",
-		Amount:       99.5,
+		TotalCents:   9950,
 		ClientSecret: "pi_123_secret_456",
 	}, nil
 }
@@ -57,7 +57,7 @@ func TestPaymentHandler(t *testing.T) {
 				"address": "123 St",
 			},
 			"order_items": []map[string]interface{}{
-				{"product_id": 1, "quantity": 1},
+				{"variant_id": 1, "quantity": 1},
 			},
 		})
 		h.CreateIntent(ctx)

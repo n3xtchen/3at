@@ -10,7 +10,6 @@ import (
 
 var (
 	orderMock = map[string]interface{}{
-		"amount": 100.0,
 		"address": map[string]interface{}{
 			"name":    "John Doe",
 			"phone":   "12345678901",
@@ -18,37 +17,33 @@ var (
 		},
 		"order_items": []map[string]interface{}{
 			{
-				"product_id": 1,
-				"price":      10.0,
+				"variant_id": 1, // Roast Pork Egg Roll (195 cents, unlimited stock)
 				"quantity":   2,
-			}, {
-				"product_id": 2,
-				"price":      20.0,
+			},
+			{
+				"variant_id": 2, // Pork Dumplings (775 cents, limited stock, required dumpling_style)
 				"quantity":   1,
+				"selected_modifiers": []map[string]uint{
+					{"group_id": 1, "option_id": 1},
+				},
 			},
 		},
 	}
 )
 
 func TestOrderIntegration(t *testing.T) {
-
-	t.Logf("Test Order Integration")
-
 	jsonBody, _ := json.Marshal(orderMock)
 
 	req, _ := http.NewRequest("POST", "/api/v1/orders", bytes.NewBuffer(jsonBody))
-	// Add the login cookie to the Request
 	for _, cookie := range loginCookie {
 		req.AddCookie(cookie)
 	}
-
 	req.Header.Set("Content-Type", "application/json")
 
 	resp := httptest.NewRecorder()
 	r.ServeHTTP(resp, req)
 
-	t.Logf("Response: %s", resp.Body.String())
 	if resp.Code != http.StatusCreated {
-		t.Fatalf("expected status 201, got %d", resp.Code)
+		t.Fatalf("expected status 201, got %d: %s", resp.Code, resp.Body.String())
 	}
 }

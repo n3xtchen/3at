@@ -11,6 +11,7 @@ import toast from 'react-hot-toast';
 import { cartContext, CartItem } from '../../contexts/CartContext';
 import { paymentsApi } from '../../api/payments';
 import AddressForm from '../../components/Address/AddressForm';
+import { formatCents } from '../../utils/currency';
 
 const STRIPE_API_KEY = import.meta.env.VITE_STRIPE_PUB_KEY as string | undefined;
 const stripePromise: Promise<Stripe | null> | null = STRIPE_API_KEY
@@ -122,7 +123,7 @@ export default function OnlinePay({
 
   const [clientSecret, setClientSecret] = useState<string>('');
   const [orderId, setOrderId] = useState<number | null>(null);
-  const [orderAmount, setOrderAmount] = useState<number | null>(null);
+  const [orderTotalCents, setOrderTotalCents] = useState<number | null>(null);
   const [isCreatingIntent, setIsCreatingIntent] = useState(false);
   const [isCanceling, setIsCanceling] = useState(false);
 
@@ -157,13 +158,18 @@ export default function OnlinePay({
             address: `${values.details}, ${values.city}`,
           },
           order_items: (cartItems as CartItem[]).map((item) => ({
-            product_id: item.product_id,
+            variant_id: item.variant_id,
             quantity: item.num,
+            selected_modifiers: (item.selected_modifiers || []).map((m) => ({
+              group_id: m.group_id,
+              option_id: m.option_id,
+            })),
+            special_instructions: item.special_instructions || '',
           })),
         });
         setClientSecret(response.data.client_secret);
         setOrderId(response.data.order_id);
-        setOrderAmount(response.data.amount);
+        setOrderTotalCents(response.data.total_cents);
         await getLoggedUserCart?.();
       } catch (err: unknown) {
         const message =
@@ -252,7 +258,7 @@ export default function OnlinePay({
           <div>
             <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
               <span>待支付订单号: #{orderId}</span>
-              {orderAmount !== null && <strong>应付金额: ${orderAmount}</strong>}
+              {orderTotalCents !== null && <strong>应付金额: {formatCents(orderTotalCents)}</strong>}
             </div>
             <Elements options={{ clientSecret, appearance: { theme: 'stripe' } }} stripe={stripeClientPromise}>
               <OnlinePayForm orderId={orderId} onCancel={handleCancelPayment} isCanceling={isCanceling} />

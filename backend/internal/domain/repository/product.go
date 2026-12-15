@@ -6,14 +6,13 @@ import (
 
 // ProductRepository defines the methods for interacting with product data.
 type ProductRepository interface {
-	// GetProductByID retrieves a product by its ID.
 	FindByID(productID int) (*e.Product, error)
-	// GetAllProducts retrieves all products.
+	FindByItemCode(itemCode string) (*e.Product, error)
 	List() ([]*e.Product, error)
-	// CreateProduct creates a new product.
+	ListByCategoryID(categoryID int) ([]*e.Product, error)
+	FindVariantByID(variantID int) (*e.ProductVariant, error)
+	ListSchedules() (map[string]e.StoreSchedule, error)
 	Save(product *e.Product) error
-	// UpdateProduct updates an existing product.
 	Update(product *e.Product) error
-	// DeleteProduct deletes a product by its ID.
 	Delete(productID int) error
 }

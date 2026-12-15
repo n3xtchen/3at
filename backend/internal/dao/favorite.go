@@ -20,6 +20,9 @@ func (dao *FavoriteDao) ListByUserID(userID int) ([]*e.Favorite, error) {
 	var favorites []m.Favorite
 	if err := dao.db.Where("user_id = ?", userID).
 		Preload("Product.Category").
+		Preload("Product.Variants", func(db *gorm.DB) *gorm.DB {
+			return db.Order("sort_order ASC, id ASC")
+		}).
 		Order("id ASC").
 		Find(&favorites).Error; err != nil {
 		return nil, err
@@ -37,6 +40,9 @@ func (dao *FavoriteDao) FindByUserIDAndProductID(userID, productID int) (*e.Favo
 	var favorite m.Favorite
 	if err := dao.db.Where("user_id = ? AND product_id = ?", userID, productID).
 		Preload("Product.Category").
+		Preload("Product.Variants", func(db *gorm.DB) *gorm.DB {
+			return db.Order("sort_order ASC, id ASC")
+		}).
 		First(&favorite).Error; err != nil {
 		return nil, err
 	}

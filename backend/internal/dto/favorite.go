@@ -7,17 +7,19 @@ type FavoriteReq struct {
 }
 
 type FavoriteItemRes struct {
-	ID          int     `json:"id"`
-	FavoriteID  int     `json:"favorite_id"`
-	ProductID   int     `json:"product_id"`
-	BossID      int     `json:"boss_id"`
-	Name        string  `json:"name"`
-	Title       string  `json:"title"`
-	Description string  `json:"description"`
-	Price       float64 `json:"price"`
-	ImagePath   string  `json:"img_path"`
-	CategoryID  int     `json:"category_id"`
-	Category    struct {
+	ID               int               `json:"id"`
+	FavoriteID       int               `json:"favorite_id"`
+	ProductID        int               `json:"product_id"`
+	DefaultVariantID int               `json:"default_variant_id"`
+	ItemCode         string            `json:"item_code"`
+	Name             string            `json:"name"`
+	Title            string            `json:"title"`
+	Description      string            `json:"description"`
+	Translations     e.TranslationsMap `json:"translations,omitempty"`
+	PriceCents       int64             `json:"price_cents"`
+	ImagePath        string            `json:"img_path"`
+	CategoryID       int               `json:"category_id"`
+	Category         struct {
 		ID           int    `json:"id"`
 		CategoryName string `json:"category_name"`
 	} `json:"category"`
@@ -29,16 +31,26 @@ type FavoriteListRes struct {
 }
 
 func ToFavoriteItemRes(favorite *e.Favorite) FavoriteItemRes {
+	var priceCents int64
+	var defaultVariantID int
+	if def := favorite.Product.DefaultVariant(); def != nil {
+		priceCents = def.PriceCents
+		defaultVariantID = def.ID
+	}
+
 	response := FavoriteItemRes{
-		ID:          favorite.ProductID,
-		FavoriteID:  favorite.ID,
-		ProductID:   favorite.ProductID,
-		Name:        favorite.Product.Name,
-		Title:       favorite.Product.Name,
-		Description: favorite.Product.Description,
-		Price:       favorite.Product.Price,
-		ImagePath:   favorite.Product.ImageURL,
-		CategoryID:  favorite.Product.CategoryID,
+		ID:               favorite.ProductID,
+		FavoriteID:       favorite.ID,
+		ProductID:        favorite.ProductID,
+		DefaultVariantID: defaultVariantID,
+		ItemCode:         favorite.Product.ItemCode,
+		Name:             favorite.Product.Name,
+		Title:            favorite.Product.Name,
+		Description:      favorite.Product.Description,
+		Translations:     favorite.Product.Translations,
+		PriceCents:       priceCents,
+		ImagePath:        favorite.Product.ImageURL,
+		CategoryID:       favorite.Product.CategoryID,
 	}
 	response.Category.ID = favorite.Product.Category.ID
 	response.Category.CategoryName = favorite.Product.Category.Name

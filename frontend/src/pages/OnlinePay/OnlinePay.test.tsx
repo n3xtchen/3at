@@ -47,7 +47,7 @@ describe('OnlinePay two-step flow and Cart entry', () => {
       data: {
         order_id: 77,
         order_number: 'ORD-77',
-        amount: 200,
+        total_cents: 1850,
         client_secret: 'pi_77_secret_abc',
       },
     } as never);
@@ -62,12 +62,30 @@ describe('OnlinePay two-step flow and Cart entry', () => {
             cartItems: [
               {
                 id: 1,
-                product_id: 10,
-                name: 'Keyboard',
-                title: 'Keyboard',
+                product_id: 5,
+                variant_id: 7,
+                item_code: 'A1',
+                name: 'Fried Shrimp & Crab Stick',
+                title: 'Fried Shrimp & Crab Stick',
+                variant_name: 'Combo',
                 img_path: '/img.png',
-                price: 100,
+                options_hash: 'abc',
+                selected_modifiers: [
+                  {
+                    group_id: 5,
+                    group_code: 'happy_meal_side',
+                    group_title: 'Side Choice',
+                    option_id: 10,
+                    option_name: 'w. Fried Rice',
+                    extra_price_cents: 75,
+                  },
+                ],
+                special_instructions: 'extra crispy',
+                base_price_cents: 850,
+                modifiers_price_cents: 75,
+                unit_price_cents: 925,
                 num: 2,
+                subtotal_cents: 1850,
               },
             ],
             getLoggedUserCart,
@@ -85,7 +103,7 @@ describe('OnlinePay two-step flow and Cart entry', () => {
       target: { value: '13800138000' },
     });
     fireEvent.change(screen.getByLabelText(/City/i), {
-      target: { value: 'Shanghai' },
+      target: { value: 'New York' },
     });
 
     const submitButton = screen.getByRole('button', { name: '提交地址并继续支付' });
@@ -97,13 +115,21 @@ describe('OnlinePay two-step flow and Cart entry', () => {
         address: {
           name: 'Customer',
           phone: '13800138000',
-          address: '123 Main St, Shanghai',
+          address: '123 Main St, New York',
         },
-        order_items: [{ product_id: 10, quantity: 2 }],
+        order_items: [
+          {
+            variant_id: 7,
+            quantity: 2,
+            selected_modifiers: [{ group_id: 5, option_id: 10 }],
+            special_instructions: 'extra crispy',
+          },
+        ],
       });
       expect(screen.getByTestId('stripe-elements')).toBeInTheDocument();
       expect(screen.getByTestId('payment-element')).toBeInTheDocument();
       expect(screen.getByText(/待支付订单号: #77/)).toBeInTheDocument();
+      expect(screen.getByText(/应付金额: \$18\.50/)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Pay Now' })).toBeInTheDocument();
     });
   });
@@ -116,12 +142,21 @@ describe('OnlinePay two-step flow and Cart entry', () => {
             cartItems: [
               {
                 id: 1,
-                product_id: 10,
-                name: 'Keyboard',
-                title: 'Keyboard',
+                product_id: 1,
+                variant_id: 1,
+                item_code: '1',
+                name: 'Roast Pork Egg Roll',
+                title: 'Roast Pork Egg Roll',
+                variant_name: 'Regular',
                 img_path: '/img.png',
-                price: 100,
+                options_hash: 'h1',
+                selected_modifiers: [],
+                special_instructions: '',
+                base_price_cents: 195,
+                modifiers_price_cents: 0,
+                unit_price_cents: 195,
                 num: 1,
+                subtotal_cents: 195,
               },
             ],
             numOfCartItems: 1,

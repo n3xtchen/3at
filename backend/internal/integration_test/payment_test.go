@@ -13,7 +13,6 @@ import (
 )
 
 func TestPaymentFlow_CreateIntentWebhookAndCancel(t *testing.T) {
-	// Ensure gateway is configured for this test and restored at cleanup
 	paymentGateway.configured = true
 	t.Cleanup(func() {
 		paymentGateway.configured = true
@@ -28,29 +27,26 @@ func TestPaymentFlow_CreateIntentWebhookAndCancel(t *testing.T) {
 		t.Fatalf("expected 401 for unauthenticated create-intent, got %d", unauthResp.Code)
 	}
 
-	// 2. Unconfigured gateway returns 503
-	var product m.Product
-	if err := db.First(&product).Error; err != nil {
-		t.Fatalf("failed to load product: %v", err)
+	// 使用限量规格 Variant 8 (Bar-B-Q Spare Ribs Small, 895 cents, stock=15) 和不限库存规格 Variant 1 (Egg Roll, 195 cents, stock=NULL)
+	var limitedVariant m.ProductVariant
+	if err := db.First(&limitedVariant, 8).Error; err != nil {
+		t.Fatalf("failed to load variant 8: %v", err)
 	}
-	initialStock := product.Stock
+	initialStock := *limitedVariant.Stock
 
-	payload, _ := json.Marshal(map[string]interface{}{
-		"amount": 1.0, // Tampered amount must be ignored
+	payload, _ := json.Marshal(map[string]any{
 		"address": map[string]string{
 			"name":    "Pay User",
 			"phone":   "13800138000",
 			"address": "123 Stripe St",
 		},
-		"order_items": []map[string]interface{}{
-			{
-				"product_id": product.ID,
-				"quantity":   2,
-				"price":      0.01,
-			},
+		"order_items": []map[string]any{
+			{"variant_id": 8, "quantity": 2}, // 2 * 895 = 1790, stock_deducted_qty = 2
+			{"variant_id": 1, "quantity": 1}, // 1 * 195 = 195, stock_deducted_qty = 0
 		},
 	})
 
+	// 2. Unconfigured gateway returns 503
 	paymentGateway.configured = false
 	req503, _ := http.NewRequest("POST", "/api/v1/payments/create-intent", bytes.NewBuffer(payload))
 	req503.Header.Set("Content-Type", "application/json")
@@ -63,7 +59,7 @@ func TestPaymentFlow_CreateIntentWebhookAndCancel(t *testing.T) {
 		t.Fatalf("expected 503 when gateway unconfigured, got %d (%s)", resp503.Code, resp503.Body.String())
 	}
 
-	// 3. Configured create-intent creates unpaid order, deducts stock, and returns client_secret
+	// 3. Configured create-intent creates unpaid order, deducts limited stock, returns total_cents & client_secret
 	paymentGateway.configured = true
 	reqCreate, _ := http.NewRequest("POST", "/api/v1/payments/create-intent", bytes.NewBuffer(payload))
 	reqCreate.Header.Set("Content-Type", "application/json")
@@ -77,15 +73,15 @@ func TestPaymentFlow_CreateIntentWebhookAndCancel(t *testing.T) {
 	}
 
 	var createRes struct {
-		OrderID      int     `json:"order_id"`
-		Amount       float64 `json:"amount"`
-		ClientSecret string  `json:"client_secret"`
+		OrderID      int    `json:"order_id"`
+		TotalCents   int64  `json:"total_cents"`
+		ClientSecret string `json:"client_secret"`
 	}
 	if err := json.Unmarshal(respCreate.Body.Bytes(), &createRes); err != nil {
 		t.Fatalf("failed to decode create-intent response: %v", err)
 	}
-	if createRes.OrderID <= 0 || createRes.ClientSecret == "" {
-		t.Fatalf("expected order_id and client_secret, got %+v", createRes)
+	if createRes.OrderID <= 0 || createRes.TotalCents != 1985 || createRes.ClientSecret == "" {
+		t.Fatalf("expected order_id, total_cents=1985 and client_secret, got %+v", createRes)
 	}
 
 	var orderModel m.Order
@@ -99,12 +95,12 @@ func TestPaymentFlow_CreateIntentWebhookAndCancel(t *testing.T) {
 		t.Fatalf("expected unpaid status, got %d", orderModel.Status)
 	}
 
-	var afterCreateProduct m.Product
-	if err := db.First(&afterCreateProduct, product.ID).Error; err != nil {
-		t.Fatalf("failed to reload product: %v", err)
+	var afterCreateVariant m.ProductVariant
+	if err := db.First(&afterCreateVariant, 8).Error; err != nil {
+		t.Fatalf("failed to reload variant 8: %v", err)
 	}
-	if afterCreateProduct.Stock != initialStock-2 {
-		t.Fatalf("expected stock %d, got %d", initialStock-2, afterCreateProduct.Stock)
+	if *afterCreateVariant.Stock != initialStock-2 {
+		t.Fatalf("expected stock %d, got %d", initialStock-2, *afterCreateVariant.Stock)
 	}
 
 	// 4. Invalid webhook signature returns 400
@@ -149,7 +145,7 @@ func TestPaymentFlow_CreateIntentWebhookAndCancel(t *testing.T) {
 		t.Fatalf("expected 400 canceling paid order, got %d", cancelPaidResp.Code)
 	}
 
-	// 7. Create a second unpaid order and cancel it -> restores stock
+	// 7. Create a second unpaid order and cancel it -> restores limited variant stock only (unlimited variant stays NULL)
 	reqCreate2, _ := http.NewRequest("POST", "/api/v1/payments/create-intent", bytes.NewBuffer(payload))
 	reqCreate2.Header.Set("Content-Type", "application/json")
 	for _, c := range loginCookie {
@@ -183,11 +179,19 @@ func TestPaymentFlow_CreateIntentWebhookAndCancel(t *testing.T) {
 		t.Fatalf("expected canceled status (3), got %d", canceledOrder.Status)
 	}
 
-	var restoredProduct m.Product
-	if err := db.First(&restoredProduct, product.ID).Error; err != nil {
-		t.Fatalf("failed to reload product: %v", err)
+	var restoredLimited m.ProductVariant
+	if err := db.First(&restoredLimited, 8).Error; err != nil {
+		t.Fatalf("failed to reload variant 8: %v", err)
 	}
-	if restoredProduct.Stock != initialStock-2 {
-		t.Fatalf("expected restored stock %d, got %d", initialStock-2, restoredProduct.Stock)
+	if *restoredLimited.Stock != initialStock-2 {
+		t.Fatalf("expected restored limited stock %d, got %d", initialStock-2, *restoredLimited.Stock)
+	}
+
+	var unlimitedVariant m.ProductVariant
+	if err := db.First(&unlimitedVariant, 1).Error; err != nil {
+		t.Fatalf("failed to reload variant 1: %v", err)
+	}
+	if unlimitedVariant.Stock != nil {
+		t.Fatalf("unlimited stock variant must remain nil after cancel, got %d", *unlimitedVariant.Stock)
 	}
 }

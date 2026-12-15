@@ -1,7 +1,8 @@
-import { useContext, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { CartItem, cartContext } from '../../contexts/CartContext';
 import SmartImage from '../../components/SmartImage/SmartImage';
+import { formatCents } from '../../utils/currency';
 
 export default function CartItemView(cartItem: CartItem) {
   const [product, setProduct] = useState<CartItem>(cartItem);
@@ -9,6 +10,10 @@ export default function CartItemView(cartItem: CartItem) {
   const [isUpdated, setIsUpdated] = useState(true);
 
   const { deleteItem, updateItem } = useContext(cartContext);
+
+  useEffect(() => {
+    setProduct(cartItem);
+  }, [cartItem]);
 
   async function updateProduct(num: number) {
     setIsUpdated(false);
@@ -37,7 +42,7 @@ export default function CartItemView(cartItem: CartItem) {
 
   return (
     <div className="flex flex-col justify-between gap-4 border-b border-slate-100 py-4 last:border-b-0 sm:flex-row sm:items-center">
-      <div className="flex items-center gap-4">
+      <div className="flex items-start gap-4">
         <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-2">
           <SmartImage
             src={product.img_path}
@@ -47,10 +52,34 @@ export default function CartItemView(cartItem: CartItem) {
         </div>
         <div>
           <h3 className="text-sm font-semibold text-slate-900 sm:text-base">
-            {product.title.split(' ').slice(0, 3).join(' ')}
+            {product.item_code ? `#${product.item_code} ` : ''}
+            {product.title}
           </h3>
-          <p className="mt-0.5 text-sm font-medium text-emerald-600">
-            price : ${product.price}
+          {product.variant_name && (
+            <p className="mt-0.5 text-xs font-medium text-slate-500">
+              Option: {product.variant_name}
+            </p>
+          )}
+          {product.selected_modifiers && product.selected_modifiers.length > 0 && (
+            <div className="mt-1 flex flex-wrap gap-1">
+              {product.selected_modifiers.map((mod) => (
+                <span
+                  key={`${mod.group_id}-${mod.option_id}`}
+                  className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                >
+                  {mod.option_name}
+                  {mod.extra_price_cents > 0 ? ` (+${formatCents(mod.extra_price_cents)})` : ''}
+                </span>
+              ))}
+            </div>
+          )}
+          {product.special_instructions && (
+            <p className="mt-1 text-xs italic text-slate-500">
+              Note: {product.special_instructions}
+            </p>
+          )}
+          <p className="mt-1 text-sm font-medium text-emerald-600">
+            Unit: {formatCents(product.unit_price_cents)}
           </p>
           {isDeleting ? (
             <button
@@ -108,7 +137,7 @@ export default function CartItemView(cartItem: CartItem) {
         </div>
 
         <div className="min-w-20 text-right text-sm font-bold text-slate-900">
-          ${(product.price * product.num).toFixed(2)}
+          {formatCents(product.unit_price_cents * product.num)}
         </div>
       </div>
     </div>

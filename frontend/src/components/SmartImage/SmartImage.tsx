@@ -15,6 +15,7 @@ export default function SmartImage({
   alt = '',
   loading = 'lazy',
   decoding = 'async',
+  referrerPolicy = 'no-referrer',
   ...rest
 }: SmartImageProps) {
   const resolvedInitial = resolveDemoImageSrc(src, fallbackSrc);
@@ -38,6 +39,7 @@ export default function SmartImage({
       alt={alt}
       loading={loading}
       decoding={decoding}
+      referrerPolicy={referrerPolicy}
       onError={handleError}
     />
   );

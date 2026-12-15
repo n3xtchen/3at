@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"math"
 	"sort"
 	"time"
 
@@ -33,10 +32,10 @@ type PaymentGateway interface {
 }
 
 type CreatePaymentResult struct {
-	OrderID      int     `json:"order_id"`
-	OrderNumber  string  `json:"order_number"`
-	Amount       float64 `json:"amount"`
-	ClientSecret string  `json:"client_secret"`
+	OrderID      int    `json:"order_id"`
+	OrderNumber  string `json:"order_number"`
+	TotalCents   int64  `json:"total_cents"`
+	ClientSecret string `json:"client_secret"`
 }
 
 type PaymentService interface {
@@ -50,6 +49,8 @@ type PaymentServiceImp struct {
 	db       *gorm.DB
 	gateway  PaymentGateway
 	currency string
+	pricing  OrderPricingConfig
+	nowFunc  func() time.Time
 }
 
 func NewPaymentService(db *gorm.DB, gateway PaymentGateway, currency string) PaymentService {
@@ -60,6 +61,10 @@ func NewPaymentService(db *gorm.DB, gateway PaymentGateway, currency string) Pay
 		db:       db,
 		gateway:  gateway,
 		currency: currency,
+		pricing: OrderPricingConfig{
+			MinDeliverySubtotalCent: DefaultMinDeliverySubtotalCents,
+		},
+		nowFunc: time.Now,
 	}
 }
 
@@ -68,18 +73,22 @@ func (s *PaymentServiceImp) CreatePaymentIntent(ctx context.Context, order *e.Or
 		return nil, ErrPaymentNotConfigured
 	}
 
+	nowFn := s.nowFunc
+	if nowFn == nil {
+		nowFn = time.Now
+	}
+
 	var result *CreatePaymentResult
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := createOrderTx(tx, order); err != nil {
+		if err := createOrderTx(tx, order, s.pricing, nowFn()); err != nil {
 			return err
 		}
 
-		amountCents := int64(math.Round(order.Amount * 100))
-		if amountCents <= 0 {
+		if order.TotalCents <= 0 {
 			return ErrInvalidOrder
 		}
 
-		pi, err := s.gateway.CreatePaymentIntent(ctx, amountCents, s.currency, order.ID, order.OrderNumber)
+		pi, err := s.gateway.CreatePaymentIntent(ctx, order.TotalCents, s.currency, order.ID, order.OrderNumber)
 		if err != nil {
 			return err
 		}
@@ -94,7 +103,7 @@ func (s *PaymentServiceImp) CreatePaymentIntent(ctx context.Context, order *e.Or
 		result = &CreatePaymentResult{
 			OrderID:      order.ID,
 			OrderNumber:  order.OrderNumber,
-			Amount:       order.Amount,
+			TotalCents:   order.TotalCents,
 			ClientSecret: pi.ClientSecret,
 		}
 		return nil
@@ -212,7 +221,7 @@ func markOrderPaidTx(tx *gorm.DB, orderModel *m.Order) error {
 		return nil
 	}
 	now := time.Now()
-	return tx.Model(orderModel).Updates(map[string]interface{}{
+	return tx.Model(orderModel).Updates(map[string]any{
 		"status":  uint(e.OrderStatusPaid),
 		"paid_at": &now,
 	}).Error
@@ -258,31 +267,45 @@ func (s *PaymentServiceImp) HandleWebhook(ctx context.Context, payload []byte, s
 	})
 }
 
+// cancelOrderTx 按第 6.4 节聚合 stock_deducted_qty 并按 variant_id 升序加锁回补限量库存。
 func cancelOrderTx(tx *gorm.DB, orderModel *m.Order) error {
-	quantities := make(map[uint]int, len(orderModel.Items))
-	productIDs := make([]int, 0, len(orderModel.Items))
+	restoreQty := make(map[uint]int, len(orderModel.Items))
+	variantIDs := make([]int, 0, len(orderModel.Items))
 	for _, item := range orderModel.Items {
-		if _, exists := quantities[item.ProductID]; !exists {
-			productIDs = append(productIDs, int(item.ProductID))
+		if item.StockDeductedQty <= 0 {
+			continue
 		}
-		quantities[item.ProductID] += item.Quantity
+		if _, exists := restoreQty[item.VariantID]; !exists {
+			variantIDs = append(variantIDs, int(item.VariantID))
+		}
+		restoreQty[item.VariantID] += item.StockDeductedQty
 	}
-	sort.Ints(productIDs)
+	sort.Ints(variantIDs)
 
-	for _, pid := range productIDs {
-		qty := quantities[uint(pid)]
+	for _, vid := range variantIDs {
+		qty := restoreQty[uint(vid)]
 		if qty <= 0 {
 			continue
 		}
-		if err := tx.Model(&m.Product{}).
-			Where("id = ?", pid).
+		var variant m.ProductVariant
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&variant, vid).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				continue
+			}
+			return err
+		}
+		if variant.Stock == nil {
+			continue
+		}
+		if err := tx.Model(&m.ProductVariant{}).
+			Where("id = ? AND stock IS NOT NULL", vid).
 			Update("stock", gorm.Expr("stock + ?", qty)).Error; err != nil {
 			return err
 		}
 	}
 
 	now := time.Now()
-	return tx.Model(orderModel).Updates(map[string]interface{}{
+	return tx.Model(orderModel).Updates(map[string]any{
 		"status":      uint(e.OrderStatusCancelled),
 		"canceled_at": &now,
 	}).Error

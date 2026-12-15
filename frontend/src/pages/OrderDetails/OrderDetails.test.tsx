@@ -23,61 +23,50 @@ describe('OrderDetails', () => {
       .mockRejectedValueOnce(new Error('temporary network error'))
       .mockResolvedValueOnce({ data: { message: 'Order payment synced' } } as never);
 
+    const makeOrder = (status: number) => ({
+      data: {
+        id: 42,
+        order_number: '202607190042',
+        subtotal_cents: 1850,
+        tax_cents: 0,
+        delivery_fee_cents: 0,
+        tip_cents: 0,
+        total_cents: 1850,
+        status,
+        items: [
+          {
+            id: 7,
+            product_id: 5,
+            variant_id: 7,
+            item_code: 'A1',
+            product_name: 'Fried Shrimp & Crab Stick',
+            variant_name: 'Combo',
+            selected_modifiers: [
+              {
+                group_id: 5,
+                group_code: 'happy_meal_side',
+                group_title: 'Side Choice',
+                option_id: 10,
+                option_name: 'w. Fried Rice',
+                extra_price_cents: 75,
+              },
+            ],
+            special_instructions: '',
+            stock_deducted_qty: 2,
+            base_price_cents: 850,
+            modifiers_price_cents: 75,
+            unit_price_cents: 925,
+            quantity: 2,
+            subtotal_cents: 1850,
+          },
+        ],
+      },
+    });
+
     vi.mocked(ordersApi.detail)
-      .mockResolvedValueOnce({
-        data: {
-          id: 42,
-          order_number: '202607190042',
-          amount: 299.5,
-          status: 1,
-          items: [
-            {
-              id: 7,
-              product_id: 1,
-              product_name: 'Wireless Mouse',
-              quantity: 2,
-              price: 149.75,
-              total: 299.5,
-            },
-          ],
-        },
-      } as never)
-      .mockResolvedValueOnce({
-        data: {
-          id: 42,
-          order_number: '202607190042',
-          amount: 299.5,
-          status: 1,
-          items: [
-            {
-              id: 7,
-              product_id: 1,
-              product_name: 'Wireless Mouse',
-              quantity: 2,
-              price: 149.75,
-              total: 299.5,
-            },
-          ],
-        },
-      } as never)
-      .mockResolvedValueOnce({
-        data: {
-          id: 42,
-          order_number: '202607190042',
-          amount: 299.5,
-          status: 2,
-          items: [
-            {
-              id: 7,
-              product_id: 1,
-              product_name: 'Wireless Mouse',
-              quantity: 2,
-              price: 149.75,
-              total: 299.5,
-            },
-          ],
-        },
-      } as never);
+      .mockResolvedValueOnce(makeOrder(1) as never)
+      .mockResolvedValueOnce(makeOrder(1) as never)
+      .mockResolvedValueOnce(makeOrder(2) as never);
 
     render(
       <MemoryRouter initialEntries={['/orderdetails/42']}>
@@ -90,8 +79,8 @@ describe('OrderDetails', () => {
     await waitFor(() => {
       expect(paymentsApi.sync).toHaveBeenCalledWith(42);
       expect(ordersApi.detail).toHaveBeenCalledWith(42);
-      expect(screen.getByText('Wireless Mouse')).toBeInTheDocument();
-      expect(screen.getByText('Total Order Price : 299.5')).toBeInTheDocument();
+      expect(screen.getByText(/Fried Shrimp & Crab Stick/)).toBeInTheDocument();
+      expect(screen.getByText('Total Order Price : $18.50')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: '刷新订单状态' })).toBeInTheDocument();
     });
 

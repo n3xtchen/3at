@@ -42,7 +42,9 @@ func dropAllTables(db *gorm.DB) error {
 	db.Exec("SET FOREIGN_KEY_CHECKS = 0")
 	err := db.Migrator().DropTable(
 		&m.OrderItem{}, &m.Order{}, &m.Address{}, &m.CartItem{},
-		&m.Favorite{}, &m.Product{}, &m.Category{}, &m.User{},
+		&m.Favorite{}, &m.VariantModifierGroup{}, &m.ModifierOption{},
+		&m.ModifierGroup{}, &m.ProductVariant{}, &m.Product{},
+		&m.Category{}, &m.StoreSchedule{}, &m.User{},
 	)
 	db.Exec("SET FOREIGN_KEY_CHECKS = 1")
 	return err
@@ -52,8 +54,6 @@ func InitTestConfig() *conf.Config {
 	log.Println("setup config")
 	testConf := conf.InitConfig()
 	if testConf.Secret == "" {
-		// The integrated repository intentionally does not copy a local .env.
-		// Tests need a deterministic signing key without weakening production config.
 		testConf.Secret = "test-session-secret-1234567890"
 	}
 	log.Println("Config setup completed successfully.")
@@ -61,75 +61,82 @@ func InitTestConfig() *conf.Config {
 }
 
 func InitTestDB(dbConf *conf.MySQLConfig) *gorm.DB {
-	// Serialize test packages sharing the same MySQL database so concurrent
-	// `go test ./...` runs do not drop/migrate tables under each other.
 	acquireTestDBLock()
 
 	db := pkg.InitMySQL(dbConf.User, dbConf.Password, dbConf.Host, dbConf.Port, dbConf.Database)
 
-	// Tests use a shared MySQL database. Recreate the tables so stale schemas and
-	// seed rows from a previous run cannot affect the current test suite.
 	if err := dropAllTables(db); err != nil {
 		releaseTestDBLock()
 		log.Fatalf("Failed to reset test tables: %v", err)
 	}
 
-	if err := db.AutoMigrate(&m.User{}, &m.Category{}, &m.Product{}, &m.CartItem{}, &m.Favorite{}, &m.Address{}, &m.Order{}, &m.OrderItem{}); err != nil {
+	if err := m.AutoMigrate(db); err != nil {
 		releaseTestDBLock()
 		log.Fatalf("Failed to migrate test database: %v", err)
 	}
 
 	log.Println("Database setup completed successfully.")
-
 	return db
 }
 
 func SeedTestDB(db *gorm.DB) {
-
 	log.Println("Database seeded with initial data.")
 
-	// Seed UserSeed
 	for _, user := range s.UserSeed {
 		if err := db.Create(&user).Error; err != nil {
 			log.Fatalf("Failed to seed user: %v", err)
 		}
 	}
-
-	// Seed Categories
+	for _, sched := range s.StoreScheduleSeed {
+		if err := db.Create(&sched).Error; err != nil {
+			log.Fatalf("Failed to seed store schedule: %v", err)
+		}
+	}
 	for _, category := range s.CategorySeed {
 		if err := db.Create(&category).Error; err != nil {
 			log.Fatalf("Failed to seed category: %v", err)
 		}
 	}
-
-	// Seed ProductSeed
 	for _, product := range s.ProductSeed {
 		if err := db.Create(&product).Error; err != nil {
 			log.Fatalf("Failed to seed product: %v", err)
 		}
 	}
-
-	// Seed AddressSeed
+	for _, variant := range s.ProductVariantSeed {
+		if err := db.Create(&variant).Error; err != nil {
+			log.Fatalf("Failed to seed product variant: %v", err)
+		}
+	}
+	for _, group := range s.ModifierGroupSeed {
+		if err := db.Create(&group).Error; err != nil {
+			log.Fatalf("Failed to seed modifier group: %v", err)
+		}
+	}
+	for _, option := range s.ModifierOptionSeed {
+		if err := db.Create(&option).Error; err != nil {
+			log.Fatalf("Failed to seed modifier option: %v", err)
+		}
+	}
+	for _, binding := range s.VariantModifierGroupSeed {
+		if err := db.Create(&binding).Error; err != nil {
+			log.Fatalf("Failed to seed variant modifier group: %v", err)
+		}
+	}
 	for _, address := range s.AddressSeed {
 		if err := db.Create(&address).Error; err != nil {
 			log.Fatalf("Failed to seed address: %v", err)
 		}
 	}
-
-	// seed OrderSeed
 	for _, order := range s.OrderSeed {
 		if err := db.Create(&order).Error; err != nil {
 			log.Fatalf("Failed to seed order: %v", err)
 		}
 	}
-
-	// Seed OrderItemSeed
 	for _, orderItem := range s.OrderItemSeed {
 		if err := db.Create(&orderItem).Error; err != nil {
 			log.Fatalf("Failed to seed order item: %v", err)
 		}
 	}
-
 }
 
 func TeardownDB(db *gorm.DB) {

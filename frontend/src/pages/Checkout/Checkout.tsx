@@ -11,6 +11,7 @@ import { CartItem, cartContext } from '../../contexts/CartContext';
 import { paymentsApi } from '../../api/payments';
 import AddressForm from '../../components/Address/AddressForm';
 import { OnlinePayForm } from '../OnlinePay/OnlinePay';
+import { formatCents } from '../../utils/currency';
 
 const STRIPE_API_KEY = import.meta.env.VITE_STRIPE_PUB_KEY as string | undefined;
 const stripePromise: Promise<Stripe | null> | null = STRIPE_API_KEY
@@ -28,7 +29,7 @@ export default function Checkout() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [clientSecret, setClientSecret] = useState('');
   const [orderId, setOrderId] = useState<number | null>(null);
-  const [orderAmount, setOrderAmount] = useState<number | null>(null);
+  const [orderTotalCents, setOrderTotalCents] = useState<number | null>(null);
   const [isCanceling, setIsCanceling] = useState(false);
 
   useLayoutEffect(() => {
@@ -36,7 +37,7 @@ export default function Checkout() {
   }, []);
 
   const items: CartItem[] = Array.isArray(cartItems) ? cartItems : [];
-  const total = items.reduce((sum, item) => sum + item.price * item.num, 0);
+  const totalCents = items.reduce((sum, item) => sum + item.unit_price_cents * item.num, 0);
 
   const formik = useFormik({
     initialValues: { details: '', phone: '', city: '' },
@@ -75,13 +76,18 @@ export default function Checkout() {
               address: `${values.details}, ${values.city}`,
             },
             order_items: items.map((item) => ({
-              product_id: item.product_id,
+              variant_id: item.variant_id,
               quantity: item.num,
+              selected_modifiers: (item.selected_modifiers || []).map((m) => ({
+                group_id: m.group_id,
+                option_id: m.option_id,
+              })),
+              special_instructions: item.special_instructions,
             })),
           });
           setClientSecret(response.data.client_secret);
           setOrderId(response.data.order_id);
-          setOrderAmount(response.data.amount);
+          setOrderTotalCents(response.data.total_cents);
           await getLoggedUserCart?.();
         }
       } catch (error: any) {
@@ -186,7 +192,7 @@ export default function Checkout() {
               <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
                   <span>待支付订单号: #{orderId}</span>
-                  {orderAmount !== null && <strong>应付金额: ${orderAmount}</strong>}
+                  {orderTotalCents !== null && <strong>应付金额: {formatCents(orderTotalCents)}</strong>}
                 </div>
                 {stripePromise && (
                   <Elements options={{ clientSecret, appearance: { theme: 'stripe' } }} stripe={stripePromise}>
@@ -207,11 +213,21 @@ export default function Checkout() {
                   <ul className="mt-4 divide-y divide-slate-100 text-sm">
                     {items.map((item) => (
                       <li key={item.id} className="flex justify-between gap-2 py-2.5">
-                        <span className="truncate text-slate-700">
-                          {item.title || item.name} ×{item.num}
-                        </span>
+                        <div className="min-w-0">
+                          <div className="truncate font-medium text-slate-800">
+                            {item.title || item.name} ×{item.num}
+                          </div>
+                          {item.variant_name && (
+                            <div className="text-xs text-slate-500">{item.variant_name}</div>
+                          )}
+                          {item.selected_modifiers && item.selected_modifiers.length > 0 && (
+                            <div className="truncate text-xs text-slate-500">
+                              {item.selected_modifiers.map((m) => m.option_name).join(', ')}
+                            </div>
+                          )}
+                        </div>
                         <span className="shrink-0 font-semibold text-slate-900">
-                          ${(item.price * item.num).toFixed(2)}
+                          {formatCents(item.unit_price_cents * item.num)}
                         </span>
                       </li>
                     ))}
@@ -219,7 +235,7 @@ export default function Checkout() {
                   <div className="mt-4 flex justify-between border-t border-slate-100 pt-3 text-base font-bold text-slate-900">
                     <span>Total</span>
                     <span className="text-emerald-700">
-                      ${(orderAmount !== null ? orderAmount : total).toFixed(2)}
+                      {formatCents(orderTotalCents !== null ? orderTotalCents : totalCents)}
                     </span>
                   </div>
                 </>

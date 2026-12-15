@@ -2,6 +2,7 @@ import { useContext } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CartItem, cartContext } from '../../contexts/CartContext';
 import SmartImage from '../SmartImage/SmartImage';
+import { formatCents } from '../../utils/currency';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -17,7 +18,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
   }
 
   const items: CartItem[] = Array.isArray(cartItems) ? cartItems : [];
-  const subtotal = items.reduce((sum, item) => sum + item.price * item.num, 0);
+  const subtotalCents = items.reduce((sum, item) => sum + item.unit_price_cents * item.num, 0);
 
   const handleNavigate = (to: string) => {
     onClose();
@@ -56,19 +57,19 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                 <i className="fa-solid fa-cart-shopping text-2xl" />
               </div>
               <p className="text-base font-semibold text-slate-900">Cart is empty</p>
-              <p className="mt-1 text-sm text-slate-500">Add fresh groceries to start your order.</p>
+              <p className="mt-1 text-sm text-slate-500">Add delicious dishes to start your order.</p>
               <button
                 type="button"
                 onClick={() => handleNavigate('/products')}
                 className="mt-5 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700"
               >
-                Browse Products
+                Browse Menu
               </button>
             </div>
           ) : (
             <ul className="divide-y divide-slate-100">
               {items.map((item) => (
-                <li key={item.id} className="flex items-center gap-3 py-4">
+                <li key={item.id} className="flex items-start gap-3 py-4">
                   <Link
                     to={`/productDetails/${item.product_id || item.id}`}
                     onClick={onClose}
@@ -88,8 +89,16 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                     >
                       {item.title || item.name}
                     </Link>
+                    {item.variant_name && (
+                      <p className="text-[11px] font-medium text-slate-500">{item.variant_name}</p>
+                    )}
+                    {item.selected_modifiers && item.selected_modifiers.length > 0 && (
+                      <p className="truncate text-[11px] text-slate-500">
+                        {item.selected_modifiers.map((m) => m.option_name).join(', ')}
+                      </p>
+                    )}
                     <p className="mt-0.5 text-xs text-slate-500">
-                      ${Number(item.price).toFixed(2)} each
+                      {formatCents(item.unit_price_cents)} each
                     </p>
                     <div className="mt-2 flex items-center gap-2">
                       <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50">
@@ -121,7 +130,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                     </div>
                   </div>
                   <div className="text-right text-sm font-bold text-slate-900">
-                    ${(item.price * item.num).toFixed(2)}
+                    {formatCents(item.unit_price_cents * item.num)}
                   </div>
                 </li>
               ))}
@@ -133,7 +142,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
           <div className="border-t border-slate-200 bg-slate-50 px-5 py-4">
             <div className="mb-3 flex items-center justify-between text-sm">
               <span className="text-slate-600">Subtotal</span>
-              <span className="text-lg font-bold text-slate-900">${subtotal.toFixed(2)}</span>
+              <span className="text-lg font-bold text-slate-900">{formatCents(subtotalCents)}</span>
             </div>
             <div className="flex flex-col gap-2">
               <button

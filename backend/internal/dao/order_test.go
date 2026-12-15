@@ -10,14 +10,11 @@ import (
 )
 
 func TestOrderDaoCreateOrder(t *testing.T) {
-
 	var myOrder e.Order
 
 	err := db.Transaction(func(tx *gorm.DB) error {
-		// 初始化 OrderDao
 		orderDao := NewOrderDao(tx)
 
-		// 创建地址
 		address := m.Address{
 			UserID:  1,
 			Name:    "n3xtchen",
@@ -25,23 +22,47 @@ func TestOrderDaoCreateOrder(t *testing.T) {
 			Address: "123 Test St",
 		}
 
-		// 创建订单项
 		items := []m.OrderItem{
-			{ProductID: 1, Quantity: 2, Price: 100.0},
-			{ProductID: 2, Quantity: 1, Price: 50.0},
+			{
+				ProductID:           1,
+				VariantID:           1,
+				ItemCode:            "1",
+				ProductName:         "Roast Pork Egg Roll",
+				VariantName:         "Regular",
+				SelectedModifiers:   []m.OrderModifierSnapshot{},
+				BasePriceCents:      195,
+				ModifiersPriceCents: 0,
+				UnitPriceCents:      195,
+				Quantity:            2,
+				SubtotalCents:       390,
+			},
+			{
+				ProductID:           2,
+				VariantID:           2,
+				ItemCode:            "14",
+				ProductName:         "Pork Dumplings (8)",
+				VariantName:         "Regular (8)",
+				SelectedModifiers:   []m.OrderModifierSnapshot{},
+				StockDeductedQty:    1,
+				BasePriceCents:      775,
+				ModifiersPriceCents: 0,
+				UnitPriceCents:      775,
+				Quantity:            1,
+				SubtotalCents:       775,
+			},
 		}
 
-		// 创建订单，地址
 		order := m.Order{
-			BuyerID: 1,
-			Status:  2,
-			Address: address,
-			Items:   items,
+			BuyerID:       1,
+			Status:        2,
+			Address:       address,
+			SubtotalCents: 1165,
+			TotalCents:    1165,
+			Items:         items,
 		}
 
 		orderEntity := order.ToEntity()
-		ctx := context.Background()
-		err := orderDao.Save(ctx, &orderEntity)
+		err := orderDao.Save(context.Background(), &orderEntity)
 		myOrder = orderEntity
 		return err
 	})
@@ -51,27 +72,19 @@ func TestOrderDaoCreateOrder(t *testing.T) {
 		return
 	}
 
-	t.Logf("Order Wiht ID %d retrieved successfully", myOrder.ID)
-	t.Log("Order created successfully")
+	if myOrder.ID == 0 || myOrder.TotalCents != 1165 {
+		t.Fatalf("unexpected saved order: %+v", myOrder)
+	}
 }
 
 func TestOrderDaoGetOrderByID(t *testing.T) {
 	orderDao := NewOrderDao(db)
 
-	// 假设订单 ID 为 1
-	orderID := int(1)
-
-	order, err := orderDao.GetDetailByID(orderID)
+	order, err := orderDao.GetDetailByID(1)
 	if err != nil {
-		t.Errorf("Failed to get order by ID %d: %v", orderID, err)
-		return
+		t.Fatalf("Failed to get order by ID 1: %v", err)
 	}
-
-	if order == nil {
-		t.Errorf("Order with ID %d not found", orderID)
-		return
+	if order == nil || len(order.Items) == 0 {
+		t.Fatalf("Expected order 1 with items, got %+v", order)
 	}
-
-	t.Logf("Order Wiht ID %d retrieved successfully", order.ID)
-	t.Logf("Retrieved %d item", len(order.Items))
 }

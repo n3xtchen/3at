@@ -140,22 +140,28 @@ func (repo *UserDao) MergeGuestToUser(guestID, targetUserID int) error {
 			return err
 		}
 		for _, guestItem := range guestItems {
+			var variant m.ProductVariant
+			hasVariant := tx.First(&variant, guestItem.VariantID).Error == nil
+
 			var existing m.CartItem
-			err := tx.Where("user_id = ? AND product_id = ?", targetUserID, guestItem.ProductID).First(&existing).Error
+			err := tx.Where("user_id = ? AND variant_id = ? AND options_hash = ?", targetUserID, guestItem.VariantID, guestItem.OptionsHash).First(&existing).Error
 			if err == nil {
 				newQty := existing.Quantity + guestItem.Quantity
-				var product m.Product
-				if pErr := tx.First(&product, guestItem.ProductID).Error; pErr == nil && product.Stock > 0 && newQty > product.Stock {
-					newQty = product.Stock
+				if hasVariant && variant.Stock != nil && *variant.Stock > 0 && newQty > *variant.Stock {
+					newQty = *variant.Stock
 				}
 				if err := tx.Model(&existing).Update("quantity", newQty).Error; err != nil {
 					return err
 				}
-				if err := tx.Unscoped().Delete(&guestItem).Error; err != nil {
+				if err := tx.Delete(&guestItem).Error; err != nil {
 					return err
 				}
 			} else if err == gorm.ErrRecordNotFound {
-				if err := tx.Model(&guestItem).Update("user_id", uint(targetUserID)).Error; err != nil {
+				updates := map[string]any{"user_id": uint(targetUserID)}
+				if hasVariant && variant.Stock != nil && *variant.Stock > 0 && guestItem.Quantity > *variant.Stock {
+					updates["quantity"] = *variant.Stock
+				}
+				if err := tx.Model(&guestItem).Updates(updates).Error; err != nil {
 					return err
 				}
 			} else {

@@ -13,7 +13,6 @@ import (
 
 var (
 	orderMock = map[string]interface{}{
-		"amount": 100.0,
 		"address": map[string]interface{}{
 			"name":    "John Doe",
 			"phone":   "12345678901",
@@ -21,23 +20,23 @@ var (
 		},
 		"order_items": []map[string]interface{}{
 			{
-				"name":     "Item 1",
-				"price":    10.0,
-				"quantity": 2,
+				"variant_id": 1,
+				"quantity":   2,
 			}, {
-				"name":     "Item 2",
-				"price":    20.0,
-				"quantity": 1,
+				"variant_id": 2,
+				"quantity":   1,
+				"selected_modifiers": []map[string]int{
+					{"group_id": 1, "option_id": 1},
+				},
 			},
 		},
 	}
 )
 
-type OrderServiceMock struct {
-}
+type OrderServiceMock struct{}
 
 func (m *OrderServiceMock) CreateOrder(order *e.Order) error {
-	return nil // Default behavior if no mock function is set
+	return nil
 }
 
 func (m *OrderServiceMock) ListOrdersByBuyerID(buyerID int) ([]*e.Order, error) {
@@ -45,9 +44,10 @@ func (m *OrderServiceMock) ListOrdersByBuyerID(buyerID int) ([]*e.Order, error) 
 }
 
 func (m *OrderServiceMock) GetOrderDetail(orderID int) (*e.Order, error) {
-	order := &e.Order{
-		ID:     orderID,
-		Amount: 100.0,
+	return &e.Order{
+		ID:            orderID,
+		SubtotalCents: 1165,
+		TotalCents:    1165,
 		Address: e.Address{
 			Name:    "John Doe",
 			Phone:   "12345678901",
@@ -55,57 +55,42 @@ func (m *OrderServiceMock) GetOrderDetail(orderID int) (*e.Order, error) {
 		},
 		Items: []e.OrderItem{
 			{
-				ProductID: 1,
-				Quantity:  2,
-				Price:     10.0,
+				ProductID:      1,
+				VariantID:      1,
+				Quantity:       2,
+				BasePriceCents: 195,
+				UnitPriceCents: 195,
+				SubtotalCents:  390,
 			},
 		},
-	}
-
-	return order, nil
+	}, nil
 }
 
 func TestOrderHandler_Save(t *testing.T) {
-
-	orderHandler := NewOrderHandler(&OrderServiceMock{}) // Pass a mock or real service as needed
+	orderHandler := NewOrderHandler(&OrderServiceMock{})
 
 	w := httptest.NewRecorder()
 	ctx := GetTestGinContextWithSession(w)
 
-	// Simulate setting userID in context
 	session := sessions.Default(ctx)
 	session.Set("userID", 1)
 	session.Save()
 
-	t.Log("Session before logout:", session.Get("userID"))
-
-	data := orderMock
-
-	MockJsonPost(ctx, data)
-
+	MockJsonPost(ctx, orderMock)
 	orderHandler.Save(ctx)
 
-	// Check the response status code
 	if w.Code != http.StatusCreated {
-		t.Errorf("Expected status code %d, got %d", http.StatusOK, w.Code)
+		t.Errorf("Expected status code %d, got %d: %s", http.StatusCreated, w.Code, w.Body.String())
 	}
-
-	// Additional checks can be added here for response body, etc.
-	t.Log("Response Body:", w.Body.String())
 }
 
-// dto 层一般不做单元测试，因为它们只是数据传输对象，没有业务逻辑。
-// 都放在 handler_test.go 中进行集成测试。
 func TestOrderDTO(t *testing.T) {
-
 	var orderReq dto.CreateOrderReq
 
 	w := httptest.NewRecorder()
 	ctx := GetTestGinContext(w)
 
-	data := orderMock
-
-	MockJsonPost(ctx, data)
+	MockJsonPost(ctx, orderMock)
 
 	if err := ctx.ShouldBindJSON(&orderReq); err != nil {
 		t.Fatalf("Failed to bind JSON: %v", err)

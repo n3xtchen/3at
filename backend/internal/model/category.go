@@ -1,32 +1,44 @@
 package model
 
 import (
-	"gorm.io/gorm"
+	"time"
 
 	e "github.com/n3xtchen/gin-3at/internal/domain/entity"
 )
 
 type Category struct {
-	gorm.Model
-	Name        string `gorm:"type:varchar(50) not null"`  // 分类名称
-	Description string `gorm:"type:varchar(255) not null"` // 分类描述
-	// ParentID    uint      `gorm:"not null"`                            // 父分类ID，0表示顶级分类
-	// Parent      *Category `gorm:"foreignKey:ParentID;references:ID"`   // 父分类
-	Products []Product `gorm:"foreignKey:CategoryID;references:ID"` // 该分类下的商品
+	ID           uint            `gorm:"primaryKey"`
+	Slug         string          `gorm:"type:varchar(64);not null;uniqueIndex"`
+	Name         string          `gorm:"type:varchar(80);not null"`
+	Description  string          `gorm:"type:varchar(255);not null;default:''"`
+	Translations TranslationsMap `gorm:"type:json"`
+	SortOrder    int             `gorm:"not null;default:0;index:idx_categories_sort,priority:2"`
+	IsActive     bool            `gorm:"not null;default:true;index:idx_categories_sort,priority:1"`
+	Products     []Product       `gorm:"foreignKey:CategoryID"`
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
 }
 
-func (model Category) ToEntity() e.Category {
+func (m Category) ToEntity() e.Category {
 	return e.Category{
-		ID:          int(model.ID),
-		Name:        model.Name,
-		Description: model.Description,
+		ID:           int(m.ID),
+		Slug:         m.Slug,
+		Name:         m.Name,
+		Description:  m.Description,
+		Translations: toEntityTranslations(m.Translations),
+		SortOrder:    m.SortOrder,
+		IsActive:     m.IsActive,
 	}
 }
 
 func FromEntityCategory(entity *e.Category) *Category {
 	return &Category{
-		Model:       gorm.Model{ID: uint(entity.ID)},
-		Name:        entity.Name,
-		Description: entity.Description,
+		ID:           uint(entity.ID),
+		Slug:         entity.Slug,
+		Name:         entity.Name,
+		Description:  entity.Description,
+		Translations: fromEntityTranslations(entity.Translations),
+		SortOrder:    entity.SortOrder,
+		IsActive:     entity.IsActive,
 	}
 }

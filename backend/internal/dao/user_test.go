@@ -173,3 +173,66 @@ func TestUserDaoUpdateUser(t *testing.T) {
 	t.Logf("User %s updated successfully with new email %s", user.Username, updatedUser.Email)
 
 }
+
+func TestUserDaoMergeGuestToUserWithOptionsHashAndStockCap(t *testing.T) {
+	userDao := NewUserDao(db)
+
+	guest := &e.User{
+		Username: "guest_merge_1",
+		Password: "pw",
+		Email:    "guest_merge_1@example.com",
+		IsGuest:  true,
+	}
+	target := &e.User{
+		Username: "target_merge_1",
+		Password: "pw",
+		Email:    "target_merge_1@example.com",
+		IsGuest:  false,
+	}
+	if err := userDao.Create(guest); err != nil {
+		t.Fatalf("create guest: %v", err)
+	}
+	if err := userDao.Create(target); err != nil {
+		t.Fatalf("create target: %v", err)
+	}
+
+	hashSame := "1111111111111111111111111111111111111111111111111111111111111111"
+	hashDiff := "2222222222222222222222222222222222222222222222222222222222222222"
+
+	// Variant 2 (Pork Dumplings) 有 stock=10 限量；目标已有 7，访客有 6 -> 合并后封顶为 10
+	// Variant 1 (Egg Roll) stock=NULL 不限库存；目标已有 8，访客有 9 -> 合并后为 17 不封顶
+	// Variant 2 不同 hash -> 直接改写 user_id 保留为独立行
+	seedRows := []m.CartItem{
+		{UserID: uint(target.ID), VariantID: 2, OptionsHash: hashSame, SelectedModifiers: []m.CartModifierSelection{}, Quantity: 7},
+		{UserID: uint(guest.ID), VariantID: 2, OptionsHash: hashSame, SelectedModifiers: []m.CartModifierSelection{}, Quantity: 6},
+		{UserID: uint(guest.ID), VariantID: 2, OptionsHash: hashDiff, SelectedModifiers: []m.CartModifierSelection{}, Quantity: 2},
+		{UserID: uint(target.ID), VariantID: 1, OptionsHash: hashSame, SelectedModifiers: []m.CartModifierSelection{}, Quantity: 8},
+		{UserID: uint(guest.ID), VariantID: 1, OptionsHash: hashSame, SelectedModifiers: []m.CartModifierSelection{}, Quantity: 9},
+	}
+	for _, row := range seedRows {
+		if err := db.Create(&row).Error; err != nil {
+			t.Fatalf("seed cart row: %v", err)
+		}
+	}
+
+	if err := userDao.MergeGuestToUser(guest.ID, target.ID); err != nil {
+		t.Fatalf("MergeGuestToUser failed: %v", err)
+	}
+
+	var merged []m.CartItem
+	if err := db.Where("user_id = ?", target.ID).Order("variant_id ASC, options_hash ASC").Find(&merged).Error; err != nil {
+		t.Fatalf("query merged cart: %v", err)
+	}
+	if len(merged) != 3 {
+		t.Fatalf("expected 3 merged rows, got %d: %+v", len(merged), merged)
+	}
+	if merged[0].VariantID != 1 || merged[0].Quantity != 17 {
+		t.Fatalf("unlimited stock variant should not be capped, got %+v", merged[0])
+	}
+	if merged[1].VariantID != 2 || merged[1].OptionsHash != hashSame || merged[1].Quantity != 10 {
+		t.Fatalf("limited stock variant should be capped at 10, got %+v", merged[1])
+	}
+	if merged[2].VariantID != 2 || merged[2].OptionsHash != hashDiff || merged[2].Quantity != 2 {
+		t.Fatalf("distinct options_hash row should transfer intact, got %+v", merged[2])
+	}
+}

@@ -9,25 +9,31 @@ import (
 )
 
 // AutoMigrateAndSeed migrates all domain tables and inserts initial seed rows
-// into empty Category, Product, and User tables.
+// into empty catalog, store schedule, and user tables.
 func AutoMigrateAndSeed(db *gorm.DB) error {
-	if err := db.AutoMigrate(
-		&m.User{},
-		&m.Category{},
-		&m.Product{},
-		&m.CartItem{},
-		&m.Favorite{},
-		&m.Address{},
-		&m.Order{},
-		&m.OrderItem{},
-	); err != nil {
+	if err := m.AutoMigrate(db); err != nil {
 		return fmt.Errorf("failed to migrate database: %w", err)
 	}
 
+	if err := seedIfEmpty(db, &m.StoreSchedule{}, StoreScheduleSeed, "store schedule"); err != nil {
+		return err
+	}
 	if err := seedIfEmpty(db, &m.Category{}, CategorySeed, "category"); err != nil {
 		return err
 	}
 	if err := seedIfEmpty(db, &m.Product{}, ProductSeed, "product"); err != nil {
+		return err
+	}
+	if err := seedIfEmpty(db, &m.ProductVariant{}, ProductVariantSeed, "product variant"); err != nil {
+		return err
+	}
+	if err := seedIfEmpty(db, &m.ModifierGroup{}, ModifierGroupSeed, "modifier group"); err != nil {
+		return err
+	}
+	if err := seedIfEmpty(db, &m.ModifierOption{}, ModifierOptionSeed, "modifier option"); err != nil {
+		return err
+	}
+	if err := seedIfEmpty(db, &m.VariantModifierGroup{}, VariantModifierGroupSeed, "variant modifier group"); err != nil {
 		return err
 	}
 	if err := seedIfEmpty(db, &m.User{}, UserSeed, "user"); err != nil {

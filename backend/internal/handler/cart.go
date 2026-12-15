@@ -35,7 +35,12 @@ func (handler *CartHandler) Add(c *gin.Context) {
 		return
 	}
 
-	item, err := handler.CartService.Add(c.GetInt("userID"), request.ProductID, request.Quantity)
+	item, err := handler.CartService.Add(c.GetInt("userID"), service.AddCartItemInput{
+		VariantID:           request.VariantID,
+		Quantity:            request.Quantity,
+		SelectedModifiers:   request.SelectedModifiers,
+		SpecialInstructions: request.SpecialInstructions,
+	})
 	if err != nil {
 		writeServiceError(c, err, "Failed to add cart item")
 		return
