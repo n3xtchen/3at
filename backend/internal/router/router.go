@@ -1,7 +1,9 @@
 package router
 
 import (
+	"fmt"
 	"os"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -9,14 +11,63 @@ import (
 	swaggerFiles "github.com/swaggo/files"     // swagger embed files
 	ginSwagger "github.com/swaggo/gin-swagger" // gin-swagger middleware
 
+	"github.com/n3xtchen/gin-3at/internal/config"
 	"github.com/n3xtchen/gin-3at/internal/handler"
-
 	"github.com/n3xtchen/gin-3at/internal/middleware"
 )
 
+// ParseTrustedProxies parses a comma-separated list of proxy IPs/CIDRs.
+// Defaults to ["127.0.0.1"] when empty.
+func ParseTrustedProxies(raw string) []string {
+	parts := strings.Split(raw, ",")
+	proxies := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if trimmed := strings.TrimSpace(p); trimmed != "" {
+			proxies = append(proxies, trimmed)
+		}
+	}
+	if len(proxies) == 0 {
+		return []string{"127.0.0.1"}
+	}
+	return proxies
+}
+
+// RouterOptions configures environment-dependent router behavior.
+type RouterOptions struct {
+	Env            string
+	TrustedProxies string
+}
+
 func SetupRouter(middlewares []gin.HandlerFunc, userHandler *handler.UserHandler, orderHandler *handler.OrderHandler, categoryHandler *handler.CategoryHandler, productHandler *handler.ProductHandler, cartHandler *handler.CartHandler, favoriteHandler *handler.FavoriteHandler, paymentHandler *handler.PaymentHandler, storeHandlers ...*handler.StoreHandler) *gin.Engine {
+	r, err := SetupRouterWithOptions(
+		RouterOptions{
+			Env:            os.Getenv("APP_ENV"),
+			TrustedProxies: os.Getenv("TRUSTED_PROXIES"),
+		},
+		middlewares,
+		userHandler,
+		orderHandler,
+		categoryHandler,
+		productHandler,
+		cartHandler,
+		favoriteHandler,
+		paymentHandler,
+		storeHandlers...,
+	)
+	if err != nil {
+		panic(fmt.Errorf("failed to configure trusted proxies: %w", err))
+	}
+	return r
+}
+
+// SetupRouterWithOptions builds the Gin engine with explicit environment and
+// trusted-proxy configuration, returning any SetTrustedProxies error.
+func SetupRouterWithOptions(opts RouterOptions, middlewares []gin.HandlerFunc, userHandler *handler.UserHandler, orderHandler *handler.OrderHandler, categoryHandler *handler.CategoryHandler, productHandler *handler.ProductHandler, cartHandler *handler.CartHandler, favoriteHandler *handler.FavoriteHandler, paymentHandler *handler.PaymentHandler, storeHandlers ...*handler.StoreHandler) (*gin.Engine, error) {
 
 	router := gin.Default()
+	if err := router.SetTrustedProxies(ParseTrustedProxies(opts.TrustedProxies)); err != nil {
+		return nil, err
+	}
 
 	// session
 	// router.Use(sessions.Sessions("session", store))
@@ -92,10 +143,10 @@ func SetupRouter(middlewares []gin.HandlerFunc, userHandler *handler.UserHandler
 		}
 	}
 
-	if os.Getenv("APP_ENV") != "production" {
+	if !config.IsProduction(opts.Env) {
 		docs.SwaggerInfo.BasePath = "/api/v1"
 		router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 	}
 
-	return router
+	return router, nil
 }

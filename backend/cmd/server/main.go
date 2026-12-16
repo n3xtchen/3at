@@ -5,6 +5,7 @@ import (
 	"log"
 
 	"github.com/gin-contrib/sessions/cookie"
+	"github.com/gin-gonic/gin"
 
 	conf "github.com/n3xtchen/gin-3at/internal/config"
 	"github.com/n3xtchen/gin-3at/internal/dao"
@@ -39,14 +40,18 @@ func main() {
 	flag.Parse()
 
 	appConf := conf.InitConfig()
+	if err := conf.ValidateConfig(appConf); err != nil {
+		log.Fatalf("Invalid configuration: %v", err)
+	}
+
+	if (*seedFlag || appConf.SeedData) && conf.IsProduction(appConf.Env) {
+		log.Fatal("Refusing to seed test data in production environment.")
+	}
 
 	// Initialize Database
 	mysqlConf := appConf.MySQL
 	db := pkg.InitMySQL(mysqlConf.User, mysqlConf.Password, mysqlConf.Host, mysqlConf.Port, mysqlConf.Database)
 	if *seedFlag || appConf.SeedData {
-		if appConf.Env == "production" {
-			log.Fatal("Refusing to seed test data in production environment.")
-		}
 		if err := seed.AutoMigrateAndSeed(db); err != nil {
 			log.Fatalf("Failed to seed database: %v", err)
 		}
@@ -107,10 +112,33 @@ func main() {
 
 	// session
 	store := cookie.NewStore([]byte(appConf.Secret))
+	shared.ConfigureSessionStore(store, shared.BuildSessionOptions(appConf.Env, appConf.SessionMaxAge))
 	session := shared.NewCookieSession("session", store)
 
 	// router
-	r := router.SetupRouter(session.MiddleWares(), userHandler, orderHandler, categoryHandler, productHandler, cartHandler, favoriteHandler, paymentHandler, storeHandler)
+	if conf.IsProduction(appConf.Env) {
+		gin.SetMode(gin.ReleaseMode)
+	}
+	r, err := router.SetupRouterWithOptions(
+		router.RouterOptions{
+			Env:            appConf.Env,
+			TrustedProxies: appConf.TrustedProxies,
+		},
+		session.MiddleWares(),
+		userHandler,
+		orderHandler,
+		categoryHandler,
+		productHandler,
+		cartHandler,
+		favoriteHandler,
+		paymentHandler,
+		storeHandler,
+	)
+	if err != nil {
+		log.Fatalf("Failed to configure trusted proxies: %v", err)
+	}
 
-	r.Run(":" + appConf.Port) // 监听并在 0.0.0.0:8080 上启动服务
+	if err := r.Run(":" + appConf.Port); err != nil {
+		log.Fatalf("Failed to start server: %v", err)
+	}
 }

@@ -2,9 +2,14 @@ package config
 
 import (
 	"bufio"
+	"errors"
+	"fmt"
 	"log"
+	"math"
+	"net/netip"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/caarlos0/env/v11"
 )
@@ -14,6 +19,8 @@ type Config struct {
 	Env                      string  `env:"APP_ENV" envDefault:"development"`
 	Secret                   string  `env:"APP_SECRET"`
 	SeedData                 bool    `env:"APP_SEED_DATA" envDefault:"false"`
+	SessionMaxAge            int     `env:"SESSION_MAX_AGE_SECONDS" envDefault:"604800"`
+	TrustedProxies           string  `env:"TRUSTED_PROXIES" envDefault:"127.0.0.1"`
 	TaxRate                  float64 `env:"TAX_RATE" envDefault:"0.06625"`
 	DeliveryFeeCents         int64   `env:"DELIVERY_FEE_CENTS" envDefault:"300"`
 	MinDeliverySubtotalCents int64   `env:"MIN_DELIVERY_SUBTOTAL_CENTS" envDefault:"1500"`
@@ -65,6 +72,94 @@ func InitConfig() *Config {
 	}
 
 	return &conf
+}
+
+const (
+	demoSecret       = "1234567890abcdef"
+	demoStoreName    = "3AT Bistro"
+	demoStoreAddress = "123 Main St, New York, NY 10001"
+	demoStorePhone   = "(212) 555-0199"
+)
+
+// IsProduction reports whether env represents the production environment,
+// ignoring leading/trailing whitespace and letter case.
+func IsProduction(env string) bool {
+	return strings.EqualFold(strings.TrimSpace(env), "production")
+}
+
+// ValidateConfig checks general configuration invariants across all environments
+// and enforces strict security and store-identity requirements in production.
+func ValidateConfig(cfg *Config) error {
+	if cfg == nil {
+		return errors.New("config must not be nil")
+	}
+
+	var errs []error
+
+	if cfg.SessionMaxAge <= 0 {
+		errs = append(errs, fmt.Errorf("SESSION_MAX_AGE_SECONDS must be > 0, got %d", cfg.SessionMaxAge))
+	}
+	if math.IsNaN(cfg.TaxRate) || math.IsInf(cfg.TaxRate, 0) || cfg.TaxRate < 0 || cfg.TaxRate >= 1 {
+		errs = append(errs, fmt.Errorf("TAX_RATE must be a finite value in [0, 1), got %v", cfg.TaxRate))
+	}
+	if cfg.DeliveryFeeCents < 0 {
+		errs = append(errs, fmt.Errorf("DELIVERY_FEE_CENTS must be >= 0, got %d", cfg.DeliveryFeeCents))
+	}
+	if cfg.MinDeliverySubtotalCents < 0 {
+		errs = append(errs, fmt.Errorf("MIN_DELIVERY_SUBTOTAL_CENTS must be >= 0, got %d", cfg.MinDeliverySubtotalCents))
+	}
+
+	tz := strings.TrimSpace(cfg.StoreTimezone)
+	if tz == "" {
+		errs = append(errs, errors.New("STORE_TIMEZONE must not be empty"))
+	} else if _, err := time.LoadLocation(tz); err != nil {
+		errs = append(errs, fmt.Errorf("STORE_TIMEZONE %q is invalid: %w", cfg.StoreTimezone, err))
+	}
+
+	for _, rawProxy := range strings.Split(cfg.TrustedProxies, ",") {
+		proxy := strings.TrimSpace(rawProxy)
+		if proxy == "" {
+			continue
+		}
+		if addr, err := netip.ParseAddr(proxy); err == nil && addr.Zone() == "" {
+			continue
+		}
+		if _, err := netip.ParsePrefix(proxy); err == nil {
+			continue
+		}
+		errs = append(errs, fmt.Errorf("TRUSTED_PROXIES contains invalid IP or CIDR %q", proxy))
+	}
+
+	secret := strings.TrimSpace(cfg.Secret)
+	if secret == "" {
+		errs = append(errs, errors.New("APP_SECRET must not be empty"))
+	} else if IsProduction(cfg.Env) && (strings.EqualFold(secret, demoSecret) || len(secret) < 32) {
+		errs = append(errs, errors.New("APP_SECRET must be at least 32 characters in production and must not use the example value"))
+	}
+
+	if IsProduction(cfg.Env) {
+		validateProdStoreField := func(envName, val, demoDefault string) {
+			trimmed := strings.TrimSpace(val)
+			if trimmed == "" || strings.Contains(strings.ToLower(trimmed), strings.ToLower(demoDefault)) {
+				errs = append(errs, fmt.Errorf("%s must be explicitly configured in production and must not contain demo default %q", envName, demoDefault))
+			}
+		}
+		validateProdStoreField("STORE_NAME", cfg.StoreName, demoStoreName)
+		validateProdStoreField("STORE_ADDRESS", cfg.StoreAddress, demoStoreAddress)
+		validateProdStoreField("STORE_PHONE", cfg.StorePhone, demoStorePhone)
+
+		if strings.TrimSpace(cfg.Stripe.SecretKey) == "" {
+			errs = append(errs, errors.New("STRIPE_SECRET_KEY must not be empty in production"))
+		}
+		if strings.TrimSpace(cfg.Stripe.WebhookSecret) == "" {
+			errs = append(errs, errors.New("STRIPE_WEBHOOK_SECRET must not be empty in production"))
+		}
+		if cfg.SeedData {
+			errs = append(errs, errors.New("APP_SEED_DATA must be false in production"))
+		}
+	}
+
+	return errors.Join(errs...)
 }
 
 // loadDotEnv loads KEY=VALUE pairs from path into process env without
