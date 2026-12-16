@@ -4,7 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/stripe/stripe-go/v82"
 	"github.com/stripe/stripe-go/v82/webhook"
@@ -12,19 +15,29 @@ import (
 	"github.com/n3xtchen/gin-3at/internal/service"
 )
 
+const defaultStripeHTTPTimeout = 15 * time.Second
+
 type StripeGateway struct {
 	client        *stripe.Client
+	httpClient    *http.Client
 	secretKey     string
 	webhookSecret string
 }
 
 func NewStripeGateway(secretKey, webhookSecret string) *StripeGateway {
-	var client *stripe.Client
+	var (
+		client     *stripe.Client
+		httpClient *http.Client
+	)
 	if secretKey != "" {
-		client = stripe.NewClient(secretKey)
+		httpClient = &http.Client{
+			Timeout: defaultStripeHTTPTimeout,
+		}
+		client = stripe.NewClient(secretKey, stripe.WithBackends(stripe.NewBackends(httpClient)))
 	}
 	return &StripeGateway{
 		client:        client,
+		httpClient:    httpClient,
 		secretKey:     secretKey,
 		webhookSecret: webhookSecret,
 	}
@@ -50,6 +63,9 @@ func (g *StripeGateway) CreatePaymentIntent(ctx context.Context, amountCents int
 			"order_number": orderNumber,
 		},
 	}
+	if key := buildPaymentIntentIdempotencyKey(orderID, orderNumber); key != "" {
+		params.SetIdempotencyKey(key)
+	}
 
 	pi, err := g.client.V1PaymentIntents.Create(ctx, params)
 	if err != nil {
@@ -62,13 +78,42 @@ func (g *StripeGateway) CreatePaymentIntent(ctx context.Context, amountCents int
 	}, nil
 }
 
+func buildPaymentIntentIdempotencyKey(orderID int, orderNumber string) string {
+	orderNumber = strings.TrimSpace(orderNumber)
+	if orderNumber != "" {
+		return "pi-create-" + orderNumber
+	}
+	if orderID > 0 {
+		return "pi-create-order-" + strconv.Itoa(orderID)
+	}
+	return ""
+}
+
 func (g *StripeGateway) CancelPaymentIntent(ctx context.Context, paymentIntentID string) error {
 	if !g.IsConfigured() {
 		return service.ErrPaymentNotConfigured
 	}
 
 	_, err := g.client.V1PaymentIntents.Cancel(ctx, paymentIntentID, nil)
+	if err != nil && isStripePaymentIntentAlreadyCanceled(err) {
+		return nil
+	}
 	return err
+}
+
+func isStripePaymentIntentAlreadyCanceled(err error) bool {
+	var stripeErr *stripe.Error
+	if !errors.As(err, &stripeErr) {
+		return false
+	}
+	if stripeErr.PaymentIntent != nil {
+		return stripeErr.PaymentIntent.Status == stripe.PaymentIntentStatusCanceled
+	}
+	if stripeErr.Code == stripe.ErrorCodePaymentIntentUnexpectedState {
+		msg := strings.ToLower(stripeErr.Msg)
+		return strings.Contains(msg, "status of canceled") || strings.Contains(msg, "already canceled")
+	}
+	return false
 }
 
 func (g *StripeGateway) GetPaymentIntentStatus(ctx context.Context, paymentIntentID string) (string, error) {

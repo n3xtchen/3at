@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"log"
 	"sort"
 	"time"
 
@@ -12,6 +13,8 @@ import (
 	e "github.com/n3xtchen/gin-3at/internal/domain/entity"
 	m "github.com/n3xtchen/gin-3at/internal/model"
 )
+
+const defaultCompensationTimeout = 10 * time.Second
 
 type PaymentIntentResult struct {
 	ID           string
@@ -45,8 +48,97 @@ type PaymentService interface {
 	HandleWebhook(ctx context.Context, payload []byte, signature string) error
 }
 
+var errPaymentIntentAttached = errors.New("payment intent attached concurrently")
+
+type paymentStore interface {
+	CreateOrder(ctx context.Context, order *e.Order, pricing OrderPricingConfig, now time.Time) error
+	SavePaymentIntentID(ctx context.Context, orderID int, paymentIntentID string) error
+	FindOrderForCancel(ctx context.Context, orderID int) (*m.Order, error)
+	CancelUnpaidOrder(ctx context.Context, buyerID, orderID int, requireBuyer bool, requireEmptyPI bool) (string, error)
+}
+
+type gormPaymentStore struct {
+	db *gorm.DB
+}
+
+func (s *gormPaymentStore) CreateOrder(ctx context.Context, order *e.Order, pricing OrderPricingConfig, now time.Time) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := createOrderTx(tx, order, pricing, now); err != nil {
+			return err
+		}
+		if order.TotalCents <= 0 {
+			return ErrInvalidOrder
+		}
+		return nil
+	})
+}
+
+func (s *gormPaymentStore) SavePaymentIntentID(ctx context.Context, orderID int, paymentIntentID string) error {
+	res := s.db.WithContext(ctx).Model(&m.Order{}).
+		Where("id = ? AND status = ?", orderID, uint(e.OrderStatusUnpaid)).
+		Update("payment_intent_id", paymentIntentID)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return ErrOrderStateInvalid
+	}
+	return nil
+}
+
+func (s *gormPaymentStore) FindOrderForCancel(ctx context.Context, orderID int) (*m.Order, error) {
+	var orderModel m.Order
+	if err := s.db.WithContext(ctx).First(&orderModel, orderID).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrOrderNotFound
+		}
+		return nil, err
+	}
+	return &orderModel, nil
+}
+
+func (s *gormPaymentStore) CancelUnpaidOrder(ctx context.Context, buyerID, orderID int, requireBuyer bool, requireEmptyPI bool) (string, error) {
+	var attachedPI string
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var orderModel m.Order
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Preload("Items").
+			First(&orderModel, orderID).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				if !requireBuyer {
+					return nil
+				}
+				return ErrOrderNotFound
+			}
+			return err
+		}
+
+		if requireBuyer && int(orderModel.BuyerID) != buyerID {
+			return ErrOrderNotFound
+		}
+
+		switch e.OrderStatus(orderModel.Status) {
+		case e.OrderStatusCancelled:
+			return nil
+		case e.OrderStatusUnpaid:
+			if requireEmptyPI && orderModel.PaymentIntentID != nil && *orderModel.PaymentIntentID != "" {
+				attachedPI = *orderModel.PaymentIntentID
+				return errPaymentIntentAttached
+			}
+			return cancelOrderTx(tx, &orderModel)
+		default:
+			if !requireBuyer {
+				return nil
+			}
+			return ErrOrderStateInvalid
+		}
+	})
+	return attachedPI, err
+}
+
 type PaymentServiceImp struct {
 	db       *gorm.DB
+	store    paymentStore
 	gateway  PaymentGateway
 	currency string
 	pricing  OrderPricingConfig
@@ -74,10 +166,27 @@ func NewPaymentServiceWithPricing(db *gorm.DB, gateway PaymentGateway, currency 
 	}
 	return &PaymentServiceImp{
 		db:       db,
+		store:    &gormPaymentStore{db: db},
 		gateway:  gateway,
 		currency: currency,
 		pricing:  pricing,
 		nowFunc:  time.Now,
+	}
+}
+
+func (s *PaymentServiceImp) getStore() paymentStore {
+	if s.store != nil {
+		return s.store
+	}
+	return &gormPaymentStore{db: s.db}
+}
+
+func (s *PaymentServiceImp) compensateCancelOrder(ctx context.Context, orderID int) {
+	compCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), defaultCompensationTimeout)
+	defer cancel()
+
+	if _, err := s.getStore().CancelUnpaidOrder(compCtx, 0, orderID, false, false); err != nil {
+		log.Printf("[payment] failed to compensate cancel order_id=%d: %v", orderID, err)
 	}
 }
 
@@ -90,41 +199,40 @@ func (s *PaymentServiceImp) CreatePaymentIntent(ctx context.Context, order *e.Or
 	if nowFn == nil {
 		nowFn = time.Now
 	}
+	store := s.getStore()
 
-	var result *CreatePaymentResult
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := createOrderTx(tx, order, s.pricing, nowFn()); err != nil {
-			return err
-		}
-
-		if order.TotalCents <= 0 {
-			return ErrInvalidOrder
-		}
-
-		pi, err := s.gateway.CreatePaymentIntent(ctx, order.TotalCents, s.currency, order.ID, order.OrderNumber)
-		if err != nil {
-			return err
-		}
-
-		if err := tx.Model(&m.Order{}).
-			Where("id = ?", order.ID).
-			Update("payment_intent_id", pi.ID).Error; err != nil {
-			return err
-		}
-
-		order.PaymentIntentID = pi.ID
-		result = &CreatePaymentResult{
-			OrderID:      order.ID,
-			OrderNumber:  order.OrderNumber,
-			TotalCents:   order.TotalCents,
-			ClientSecret: pi.ClientSecret,
-		}
-		return nil
-	})
-	if err != nil {
+	// 阶段 1（DB 事务）：完成校验、限量库存扣减与 UNPAID 订单落库，立即提交释放行锁。
+	if err := store.CreateOrder(ctx, order, s.pricing, nowFn()); err != nil {
 		return nil, err
 	}
-	return result, nil
+
+	// 阶段 2（事务外）：调用支付网关创建 PaymentIntent，避免持 DB 锁等待外部网络 I/O。
+	pi, err := s.gateway.CreatePaymentIntent(ctx, order.TotalCents, s.currency, order.ID, order.OrderNumber)
+	if err != nil {
+		// 失败补偿：在独立事务中取消 UNPAID 订单并回补限量库存。
+		s.compensateCancelOrder(ctx, order.ID)
+		return nil, err
+	}
+
+	// 阶段 3（DB 更新）：将 PaymentIntent ID 回写至订单。
+	if err := store.SavePaymentIntentID(ctx, order.ID, pi.ID); err != nil {
+		// 失败补偿：先尝试取消远端 PaymentIntent，再取消本地订单并回补库存，避免孤儿 PaymentIntent 与库存泄漏。
+		compCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), defaultCompensationTimeout)
+		defer cancel()
+		if cancelErr := s.gateway.CancelPaymentIntent(compCtx, pi.ID); cancelErr != nil {
+			log.Printf("[payment] failed to compensate cancel payment_intent=%s order_id=%d: %v", pi.ID, order.ID, cancelErr)
+		}
+		s.compensateCancelOrder(ctx, order.ID)
+		return nil, err
+	}
+
+	order.PaymentIntentID = pi.ID
+	return &CreatePaymentResult{
+		OrderID:      order.ID,
+		OrderNumber:  order.OrderNumber,
+		TotalCents:   order.TotalCents,
+		ClientSecret: pi.ClientSecret,
+	}, nil
 }
 
 func (s *PaymentServiceImp) CancelOrderPayment(ctx context.Context, buyerID, orderID int) error {
@@ -132,37 +240,46 @@ func (s *PaymentServiceImp) CancelOrderPayment(ctx context.Context, buyerID, ord
 		return ErrOrderNotFound
 	}
 
-	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var orderModel m.Order
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
-			Preload("Items").
-			First(&orderModel, orderID).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return ErrOrderNotFound
-			}
+	store := s.getStore()
+
+	// 阶段 1（事务外只读预检）：检查订单归属与状态，已取消直接幂等返回。
+	orderModel, err := store.FindOrderForCancel(ctx, orderID)
+	if err != nil {
+		return err
+	}
+	if int(orderModel.BuyerID) != buyerID {
+		return ErrOrderNotFound
+	}
+
+	switch e.OrderStatus(orderModel.Status) {
+	case e.OrderStatusCancelled:
+		return nil
+	case e.OrderStatusUnpaid:
+	default:
+		return ErrOrderStateInvalid
+	}
+
+	// 阶段 2（事务外）：调用支付网关取消 PaymentIntent（兼容 Stripe 返回“已取消”的幂等情况）。
+	gatewayConfigured := s.gateway != nil && s.gateway.IsConfigured()
+	hasPI := orderModel.PaymentIntentID != nil && *orderModel.PaymentIntentID != ""
+	if hasPI && gatewayConfigured {
+		if err := s.gateway.CancelPaymentIntent(ctx, *orderModel.PaymentIntentID); err != nil {
 			return err
 		}
+	}
 
-		if int(orderModel.BuyerID) != buyerID {
-			return ErrOrderNotFound
-		}
-
-		switch e.OrderStatus(orderModel.Status) {
-		case e.OrderStatusCancelled:
-			return nil
-		case e.OrderStatusUnpaid:
-		default:
-			return ErrOrderStateInvalid
-		}
-
-		if orderModel.PaymentIntentID != nil && *orderModel.PaymentIntentID != "" && s.gateway != nil && s.gateway.IsConfigured() {
-			if err := s.gateway.CancelPaymentIntent(ctx, *orderModel.PaymentIntentID); err != nil {
-				return err
+	// 阶段 3（短事务）：加行锁复核订单归属与状态，执行 cancelOrderTx 回补限量库存；
+	// 若加锁后发现并发 CreatePaymentIntent 刚回写了 payment_intent_id，先在事务外补取消该 PI 再重试短事务。
+	attachedPI, err := store.CancelUnpaidOrder(ctx, buyerID, orderID, true, !hasPI && gatewayConfigured)
+	if errors.Is(err, errPaymentIntentAttached) {
+		if attachedPI != "" && gatewayConfigured {
+			if cancelErr := s.gateway.CancelPaymentIntent(ctx, attachedPI); cancelErr != nil {
+				return cancelErr
 			}
 		}
-
-		return cancelOrderTx(tx, &orderModel)
-	})
+		_, err = store.CancelUnpaidOrder(ctx, buyerID, orderID, true, false)
+	}
+	return err
 }
 
 func (s *PaymentServiceImp) SyncOrderPayment(ctx context.Context, buyerID, orderID int) error {

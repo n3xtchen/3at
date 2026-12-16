@@ -88,6 +88,42 @@ func TestPaymentHandler(t *testing.T) {
 		}
 	})
 
+	t.Run("Cancel returns 200 on idempotent success", func(t *testing.T) {
+		h := NewPaymentHandler(&mockPaymentService{})
+		w := httptest.NewRecorder()
+		ctx := GetTestGinContext(w)
+		ctx.Set("userID", 1)
+		ctx.Params = gin.Params{{Key: "id", Value: "42"}}
+		h.Cancel(ctx)
+		if w.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d", w.Code)
+		}
+	})
+
+	t.Run("Cancel returns 400 when order state is invalid", func(t *testing.T) {
+		h := NewPaymentHandler(&mockPaymentService{cancelErr: service.ErrOrderStateInvalid})
+		w := httptest.NewRecorder()
+		ctx := GetTestGinContext(w)
+		ctx.Set("userID", 1)
+		ctx.Params = gin.Params{{Key: "id", Value: "42"}}
+		h.Cancel(ctx)
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400, got %d", w.Code)
+		}
+	})
+
+	t.Run("Cancel returns 404 when order not found", func(t *testing.T) {
+		h := NewPaymentHandler(&mockPaymentService{cancelErr: service.ErrOrderNotFound})
+		w := httptest.NewRecorder()
+		ctx := GetTestGinContext(w)
+		ctx.Set("userID", 1)
+		ctx.Params = gin.Params{{Key: "id", Value: "42"}}
+		h.Cancel(ctx)
+		if w.Code != http.StatusNotFound {
+			t.Fatalf("expected 404, got %d", w.Code)
+		}
+	})
+
 	t.Run("Sync returns 400 on invalid order id", func(t *testing.T) {
 		h := NewPaymentHandler(&mockPaymentService{})
 		w := httptest.NewRecorder()
