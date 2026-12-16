@@ -1,8 +1,11 @@
 package shared
 
 import (
+	"bytes"
+	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -104,5 +107,87 @@ func TestConfigureSessionStoreSyncsCodecMaxAge(t *testing.T) {
 	}
 	if !expiredSess.IsNew {
 		t.Fatalf("expected expired session to be treated as new")
+	}
+}
+
+func TestDeriveSessionKeys(t *testing.T) {
+	auth1, enc1 := DeriveSessionKeys("super-secret-value")
+	if len(auth1) != 32 || len(enc1) != 32 {
+		t.Fatalf("expected 32-byte auth and enc keys, got %d and %d", len(auth1), len(enc1))
+	}
+	if bytes.Equal(auth1, enc1) {
+		t.Fatalf("expected authKey and encKey to be distinct")
+	}
+
+	auth2, enc2 := DeriveSessionKeys("super-secret-value")
+	if !bytes.Equal(auth1, auth2) || !bytes.Equal(enc1, enc2) {
+		t.Fatalf("expected deterministic key derivation for identical secrets")
+	}
+
+	authOther, encOther := DeriveSessionKeys("another-secret-value")
+	if bytes.Equal(auth1, authOther) || bytes.Equal(enc1, encOther) {
+		t.Fatalf("expected different secrets to derive different keys")
+	}
+}
+
+func TestNewEncryptedCookieStoreEncryptsPayload(t *testing.T) {
+	secret := "0123456789abcdef0123456789abcdef"
+	store := NewEncryptedCookieStore(secret)
+	ConfigureSessionStore(store, BuildSessionOptions("development", 3600))
+
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	rec := httptest.NewRecorder()
+	sess, err := store.Get(req, "session")
+	if err != nil {
+		t.Fatalf("store.Get failed: %v", err)
+	}
+	const marker = "sensitive-session-marker-xyz"
+	sess.Values["marker"] = marker
+	sess.Values["userID"] = 77
+	if err := sess.Save(req, rec); err != nil {
+		t.Fatalf("sess.Save failed: %v", err)
+	}
+
+	cookies := rec.Result().Cookies()
+	if len(cookies) != 1 {
+		t.Fatalf("expected 1 cookie, got %d", len(cookies))
+	}
+
+	// Base64-decoding the outer cookie (and inner pipe-separated value) must not reveal plaintext.
+	rawVal := cookies[0].Value
+	if strings.Contains(rawVal, marker) {
+		t.Fatalf("raw cookie value must not contain plaintext marker")
+	}
+	if decodedOuter, err := base64.URLEncoding.DecodeString(rawVal); err == nil {
+		if strings.Contains(string(decodedOuter), marker) {
+			t.Fatalf("outer base64-decoded cookie must not contain plaintext marker")
+		}
+		parts := strings.Split(string(decodedOuter), "|")
+		if len(parts) >= 2 {
+			if decodedInner, err := base64.URLEncoding.DecodeString(parts[1]); err == nil {
+				if strings.Contains(string(decodedInner), marker) {
+					t.Fatalf("encrypted cookie payload must not contain plaintext marker")
+				}
+			}
+		}
+	}
+
+	// Round-trip decode with the same store succeeds.
+	readReq := httptest.NewRequest(http.MethodGet, "/", nil)
+	readReq.AddCookie(cookies[0])
+	decoded, err := store.Get(readReq, "session")
+	if err != nil {
+		t.Fatalf("expected encrypted cookie to decode with matching store, got %v", err)
+	}
+	if decoded.Values["marker"] != marker || decoded.Values["userID"] != 77 {
+		t.Fatalf("unexpected decoded session values: %+v", decoded.Values)
+	}
+
+	// Decoding with a different secret must fail.
+	otherStore := NewEncryptedCookieStore("different-secret-0123456789abcdef")
+	otherReq := httptest.NewRequest(http.MethodGet, "/", nil)
+	otherReq.AddCookie(cookies[0])
+	if _, err := otherStore.Get(otherReq, "session"); err == nil {
+		t.Fatalf("expected cookie encrypted with another secret to fail verification")
 	}
 }

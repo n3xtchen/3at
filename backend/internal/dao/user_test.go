@@ -3,6 +3,8 @@ package dao
 import (
 	"testing"
 
+	"golang.org/x/crypto/bcrypt"
+
 	e "github.com/n3xtchen/gin-3at/internal/domain/entity"
 	m "github.com/n3xtchen/gin-3at/internal/model"
 )
@@ -75,24 +77,38 @@ func TestUserDaoFindBy(t *testing.T) {
 func TestUserDaoCheckPassword(t *testing.T) {
 	dao := NewUserDao(db)
 
-	// Create a new user
+	plainPassword := "checkpassword"
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(plainPassword), bcrypt.DefaultCost)
+	if err != nil {
+		t.Fatalf("Failed to hash password: %v", err)
+	}
+
+	// Create a new user with bcrypt-hashed password
 	user := &e.User{
 		Username: "checkuser",
-		Password: "checkpassword",
+		Password: string(hashedPassword),
 		Email:    "checkuser@mail.com",
 	}
 
-	err := dao.Create(user)
+	err = dao.Create(user)
 	if err != nil {
 		t.Fatalf("Failed to create user for password check test: %v", err)
 	}
 	// Check the Password
-	isValid, err := dao.CheckPassword(user, user.Password)
+	isValid, err := dao.CheckPassword(user, plainPassword)
 	if err != nil {
 		t.Fatalf("Failed to check password: %v", err)
 	}
 	if !isValid {
 		t.Fatalf("Password check failed for user %s", user.Username)
+	}
+	// Wrong password should return false, nil
+	isValid, err = dao.CheckPassword(user, "wrongpassword")
+	if err != nil {
+		t.Fatalf("Unexpected error for wrong password: %v", err)
+	}
+	if isValid {
+		t.Fatalf("Expected wrong password to fail verification")
 	}
 	// Log successfully
 	t.Logf("Password for user %s is valid", user.Username)
@@ -102,21 +118,30 @@ func TestUserDaoCheckPassword(t *testing.T) {
 func TestUserDaoResetPassword(t *testing.T) {
 	dao := NewUserDao(db)
 
+	oldHashed, err := bcrypt.GenerateFromPassword([]byte("oldpassword"), bcrypt.DefaultCost)
+	if err != nil {
+		t.Fatalf("Failed to hash old password: %v", err)
+	}
+
 	// Create a new user
 	user := &e.User{
 		Username: "resetuser",
-		Password: "oldpassword",
+		Password: string(oldHashed),
 		Email:    "resetuser@mail.com",
 	}
 
-	err := dao.Create(user)
+	err = dao.Create(user)
 	if err != nil {
 		t.Fatalf("Failed to create user for password reset test: %v", err)
 	}
 	// Reset the Password
 	newPassword := "newpassword"
+	newHashed, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)
+	if err != nil {
+		t.Fatalf("Failed to hash new password: %v", err)
+	}
 
-	err = dao.ResetPassword(user, newPassword)
+	err = dao.ResetPassword(user, string(newHashed))
 	if err != nil {
 		t.Fatalf("Failed to reset password: %v", err)
 	}

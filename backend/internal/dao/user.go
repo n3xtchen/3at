@@ -1,6 +1,9 @@
 package dao
 
 import (
+	"errors"
+
+	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 
 	"github.com/n3xtchen/gin-3at/internal/domain/entity"
@@ -79,11 +82,16 @@ func (repo *UserDao) FindByID(id int) (*entity.User, error) {
 	return &user, nil
 }
 
-// CheckPassword checks if the provided password matches the user's password.
+// CheckPassword checks if the provided plaintext password matches the user's stored bcrypt hash.
 func (repo *UserDao) CheckPassword(user *entity.User, password string) (bool, error) {
 	var userModel m.User
-	// Assuming user.Password is already hashed
-	if err := repo.db.Where("id = ? AND password = ?", user.ID, password).First(&userModel).Error; err != nil {
+	if err := repo.db.First(&userModel, user.ID).Error; err != nil {
+		return false, err
+	}
+	if err := bcrypt.CompareHashAndPassword([]byte(userModel.Password), []byte(password)); err != nil {
+		if errors.Is(err, bcrypt.ErrMismatchedHashAndPassword) {
+			return false, nil
+		}
 		return false, err
 	}
 	return true, nil

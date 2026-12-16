@@ -2,22 +2,31 @@ package handler
 
 import (
 	"errors"
+	"log"
 	"net/http"
+	"os"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
 
 	"github.com/n3xtchen/gin-3at/internal/dto"
+	shared "github.com/n3xtchen/gin-3at/internal/infrastructure/shared"
 	"github.com/n3xtchen/gin-3at/internal/service"
 )
 
 type UserHandler struct {
 	Service service.UserService
+	env     string
 }
 
 func NewUserHandler(userService service.UserService) *UserHandler {
+	return NewUserHandlerWithEnv(userService, os.Getenv("APP_ENV"))
+}
+
+func NewUserHandlerWithEnv(userService service.UserService, env string) *UserHandler {
 	return &UserHandler{
 		Service: userService,
+		env:     env,
 	}
 }
 
@@ -30,22 +39,32 @@ func NewUserHandler(userService service.UserService) *UserHandler {
 // @Param user body dto.RegisterUserReq true "User registration details"
 // @Success 201 {object} dto.APIResponse "User registered successfully"
 // @Failure 400 {object} dto.APIResponse "Invalid request parameters"
+// @Failure 409 {object} dto.APIResponse "User already exists"
 // @Failure 500 {object} dto.APIResponse "Failed to register user"
 // @Router /users/register [post]
 func (user *UserHandler) RegisterUser(c *gin.Context) {
 	var userReq dto.RegisterUserReq
 	if err := c.ShouldBindJSON(&userReq); err != nil {
-		c.JSON(400, gin.H{"error": "Invalid request parameters"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request parameters"})
 		return
 	}
 
 	err := user.Service.Register(userReq.ToEntity())
 	if err != nil {
-		c.JSON(500, gin.H{"error": "Failed to register user"})
+		if errors.Is(err, service.ErrPasswordTooLong) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		if errors.Is(err, service.ErrUserAlreadyExists) {
+			c.JSON(http.StatusConflict, gin.H{"error": "User already exists"})
+			return
+		}
+		log.Printf("RegisterUser: failed to register user %q: %v", userReq.Username, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to register user"})
 		return
 	}
 
-	c.JSON(201, gin.H{"message": "User registered successfully"})
+	c.JSON(http.StatusCreated, gin.H{"message": "User registered successfully"})
 }
 
 // LoginUser handles user login requests.
@@ -57,19 +76,24 @@ func (user *UserHandler) RegisterUser(c *gin.Context) {
 // @Param user body dto.LoginUserReq true "User login details"
 // @Success 200 {object} dto.APIResponse "User logged in successfully"
 // @Failure 400 {object} dto.APIResponse "Invalid request parameters"
+// @Failure 401 {object} dto.APIResponse "Invalid username or password"
 // @Failure 500 {object} dto.APIResponse "Failed to login user"
 // @Router /users/login [post]
 func (user *UserHandler) LoginUser(c *gin.Context) {
 	var loginReq dto.LoginUserReq
 	if err := c.ShouldBindJSON(&loginReq); err != nil {
-		c.JSON(400, gin.H{"error": "Invalid request parameters"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request parameters"})
 		return
 	}
 
 	userEntity, err := user.Service.Login(loginReq.Username, loginReq.Password)
-
 	if err != nil {
-		c.JSON(500, gin.H{"error": "Failed to login user"})
+		if errors.Is(err, service.ErrUserNotFound) || errors.Is(err, service.ErrInvalidPassword) {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid username or password"})
+			return
+		}
+		log.Printf("LoginUser: unexpected login error for %q: %v", loginReq.Username, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to login user"})
 		return
 	}
 
@@ -78,7 +102,8 @@ func (user *UserHandler) LoginUser(c *gin.Context) {
 	prevIsGuest, _ := session.Get("isGuest").(bool)
 	if hasPrevUser && prevIsGuest && prevUserID > 0 && prevUserID != userEntity.ID {
 		if err := user.Service.MergeGuestToUser(prevUserID, userEntity.ID); err != nil {
-			c.JSON(500, gin.H{"error": "Failed to bind guest session"})
+			log.Printf("LoginUser: failed to merge guest %d into user %d: %v", prevUserID, userEntity.ID, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to bind guest session"})
 			return
 		}
 	}
@@ -86,11 +111,12 @@ func (user *UserHandler) LoginUser(c *gin.Context) {
 	session.Set("userID", userEntity.ID)
 	session.Set("isGuest", false)
 	if err := session.Save(); err != nil {
-		c.JSON(500, gin.H{"error": "Failed to save session", "details": err.Error()})
+		log.Printf("LoginUser: failed to save session for user %d: %v", userEntity.ID, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save session"})
 		return
 	}
 
-	c.JSON(200, gin.H{"message": "User logged in successfully", "user": dto.ToLoginUserRes(userEntity)})
+	c.JSON(http.StatusOK, gin.H{"message": "User logged in successfully", "user": dto.ToLoginUserRes(userEntity)})
 }
 
 // CurrentUser returns the user associated with the current Cookie Session.
@@ -126,19 +152,20 @@ func (user *UserHandler) CurrentUser(c *gin.Context) {
 // @Success 200 {object} dto.APIResponse "User logged out successfully"
 // @Failure 400 {object} dto.APIResponse "User not found"
 // @Failure 500 {object} dto.APIResponse "Failed to logout user"
-// @Router /users/logout [get]
+// @Router /users/logout [post]
 func (user *UserHandler) LogoutUser(c *gin.Context) {
 	session := sessions.Default(c)
 	userID := session.Get("userID")
 	if userID == nil {
-		c.JSON(400, gin.H{"error": "User not found"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "User not found"})
 		return
 	}
 
-	session.Delete("userID")
-	session.Delete("isGuest")
+	session.Clear()
+	session.Options(shared.BuildSessionOptions(user.env, -1))
 	if err := session.Save(); err != nil {
-		c.JSON(500, gin.H{"error": "Failed to save session", "details": err.Error()})
+		log.Printf("LogoutUser: failed to save session: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save session"})
 		return
 	}
 
@@ -216,7 +243,7 @@ func (user *UserHandler) UpgradeGuest(c *gin.Context) {
 			c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 		case errors.Is(err, service.ErrUserNotFound):
 			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
-		case errors.Is(err, service.ErrNotGuestAccount):
+		case errors.Is(err, service.ErrNotGuestAccount), errors.Is(err, service.ErrPasswordTooLong):
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		default:
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to upgrade guest account"})
@@ -282,6 +309,10 @@ func (user *UserHandler) ResetPassword(c *gin.Context) {
 
 	err = user.Service.ResetPassword(currentUser.Username, resetReq.NewPassword)
 	if err != nil {
+		if errors.Is(err, service.ErrPasswordTooLong) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to reset password"})
 		return
 	}

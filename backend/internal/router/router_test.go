@@ -1,6 +1,7 @@
 package router
 
 import (
+	"bytes"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -34,7 +35,9 @@ func (s *stubUserService) ResetPassword(username, newPassword string) error  { r
 func (s *stubUserService) Login(username, password string) (*e.User, error) {
 	return &e.User{ID: 1, Username: username, Email: "user@example.com"}, nil
 }
-func (s *stubUserService) GetByID(id int) (*e.User, error) { return nil, nil }
+func (s *stubUserService) GetByID(id int) (*e.User, error) {
+	return &e.User{ID: id, Username: "user", Email: "user@example.com"}, nil
+}
 func (s *stubUserService) Logout(userID int) error         { return nil }
 
 func TestParseTrustedProxies(t *testing.T) {
@@ -285,5 +288,88 @@ func TestHealthzRoute(t *testing.T) {
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected status 200 for /healthz, got %d", rec.Code)
+	}
+}
+
+func TestLogoutPostAndGetInvalidateSession(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	for _, method := range []string{http.MethodPost, http.MethodGet} {
+		t.Run(method+" /api/v1/users/logout", func(t *testing.T) {
+			t.Setenv("APP_ENV", "development")
+			t.Setenv("TRUSTED_PROXIES", "127.0.0.1")
+
+			store := shared.NewEncryptedCookieStore("0123456789abcdef0123456789abcdef")
+			shared.ConfigureSessionStore(store, shared.BuildSessionOptions("development", 3600))
+			session := shared.NewCookieSession("session", store)
+			r := SetupRouter(
+				session.MiddleWares(),
+				handler.NewUserHandler(&stubUserService{}),
+				&handler.OrderHandler{},
+				&handler.CategoryHandler{},
+				&handler.ProductHandler{},
+				&handler.CartHandler{},
+				&handler.FavoriteHandler{},
+				&handler.PaymentHandler{},
+			)
+
+			// 1. Login to obtain session cookie.
+			loginReq := httptest.NewRequest(http.MethodPost, "/api/v1/users/login", bytes.NewBufferString(`{"username":"alice","password":"secret"}`))
+			loginReq.Header.Set("Content-Type", "application/json")
+			loginRec := httptest.NewRecorder()
+			r.ServeHTTP(loginRec, loginReq)
+			if loginRec.Code != http.StatusOK {
+				t.Fatalf("login failed: %d %s", loginRec.Code, loginRec.Body.String())
+			}
+			var loginCookie *http.Cookie
+			for _, c := range loginRec.Result().Cookies() {
+				if c.Name == "session" {
+					loginCookie = c
+				}
+			}
+			if loginCookie == nil {
+				t.Fatalf("expected session cookie after login")
+			}
+
+			// 2. Verify /api/v1/users/me works with login cookie.
+			meReq := httptest.NewRequest(http.MethodGet, "/api/v1/users/me", nil)
+			meReq.AddCookie(loginCookie)
+			meRec := httptest.NewRecorder()
+			r.ServeHTTP(meRec, meReq)
+			if meRec.Code != http.StatusOK {
+				t.Fatalf("expected /users/me 200 before logout, got %d %s", meRec.Code, meRec.Body.String())
+			}
+
+			// 3. Logout clears session and sets MaxAge < 0.
+			logoutReq := httptest.NewRequest(method, "/api/v1/users/logout", nil)
+			logoutReq.AddCookie(loginCookie)
+			logoutRec := httptest.NewRecorder()
+			r.ServeHTTP(logoutRec, logoutReq)
+			if logoutRec.Code != http.StatusOK {
+				t.Fatalf("expected %s /users/logout 200, got %d %s", method, logoutRec.Code, logoutRec.Body.String())
+			}
+
+			var clearedCookie *http.Cookie
+			for _, c := range logoutRec.Result().Cookies() {
+				if c.Name == "session" {
+					clearedCookie = c
+				}
+			}
+			if clearedCookie == nil {
+				t.Fatalf("expected Set-Cookie header on logout")
+			}
+			if clearedCookie.MaxAge >= 0 {
+				t.Fatalf("expected logout Set-Cookie MaxAge < 0, got %d", clearedCookie.MaxAge)
+			}
+
+			// 4. Subsequent request with the post-logout cookie must be unauthorized.
+			afterReq := httptest.NewRequest(http.MethodGet, "/api/v1/users/me", nil)
+			afterReq.AddCookie(clearedCookie)
+			afterRec := httptest.NewRecorder()
+			r.ServeHTTP(afterRec, afterReq)
+			if afterRec.Code != http.StatusUnauthorized {
+				t.Fatalf("expected 401 after logout, got %d %s", afterRec.Code, afterRec.Body.String())
+			}
+		})
 	}
 }

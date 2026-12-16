@@ -90,6 +90,8 @@ func SetupRouterWithOptions(opts RouterOptions, middlewares []gin.HandlerFunc, u
 		// User
 		v1.POST("/users/register", userHandler.RegisterUser)
 		v1.POST("/users/login", userHandler.LoginUser)
+		v1.POST("/users/logout", userHandler.LogoutUser)
+		// Deprecated: kept for compatibility while frontend migrates to POST /api/v1/users/logout.
 		v1.GET("/users/logout", userHandler.LogoutUser)
 		v1.POST("/users/guest", userHandler.CreateGuest)
 

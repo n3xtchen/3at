@@ -4,7 +4,6 @@ import (
 	"flag"
 	"log"
 
-	"github.com/gin-contrib/sessions/cookie"
 	"github.com/gin-gonic/gin"
 
 	conf "github.com/n3xtchen/gin-3at/internal/config"
@@ -101,7 +100,7 @@ func main() {
 	})
 
 	// handler
-	userHandler := handler.NewUserHandler(userService)
+	userHandler := handler.NewUserHandlerWithEnv(userService, appConf.Env)
 	orderHandler := handler.NewOrderHandler(orderService)
 	categoryHandler := handler.NewCategoryHandler(categoryService)
 	productHandler := handler.NewProductHandler(productService)
@@ -111,7 +110,7 @@ func main() {
 	storeHandler := handler.NewStoreHandler(storeService)
 
 	// session
-	store := cookie.NewStore([]byte(appConf.Secret))
+	store := shared.NewEncryptedCookieStore(appConf.Secret)
 	shared.ConfigureSessionStore(store, shared.BuildSessionOptions(appConf.Env, appConf.SessionMaxAge))
 	session := shared.NewCookieSession("session", store)
 

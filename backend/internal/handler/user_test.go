@@ -1,7 +1,10 @@
 package handler
 
 import (
+	"errors"
+	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-contrib/sessions"
@@ -51,7 +54,13 @@ func (m *MockUserService) Register(user *e.User) error {
 	if user.Username == "testuser" && user.Password == "password123" && user.Email == "testUser@mail.com" {
 		return nil // Simulate successful registration
 	}
-	return &service.BizError{Code: 10003, Message: "User already exists"} // Simulate user already exists Error
+	if user.Username == "dberror" {
+		return errors.New("internal db connection lost")
+	}
+	if user.Username == "toolong" {
+		return service.ErrPasswordTooLong
+	}
+	return service.ErrUserAlreadyExists
 }
 
 func (m *MockUserService) ResetPassword(username, newPassword string) error {
@@ -59,20 +68,25 @@ func (m *MockUserService) ResetPassword(username, newPassword string) error {
 	if username == "testuser" && newPassword == "newpassword123" {
 		return nil // Simulate successful password reset
 	}
-	return &service.BizError{Code: 10005, Message: "User reset password failed"} // Simulate reset password Error
+	return service.ErrUserResetPasswordFailed
 }
 
 func (m *MockUserService) Login(username, password string) (*e.User, error) {
 	// Mock implementation for testing
-	if username == "testuser" && password == "password123" {
+	if username == "dberror" {
+		return nil, errors.New("internal db timeout")
+	}
+	if username != "testuser" {
+		return nil, service.ErrUserNotFound
+	}
+	if password == "password123" {
 		return &e.User{
 			Username: username,
 			Password: password,
 			Email:    "mail@mail.com",
 		}, nil // Simulate successful Login
-	} else {
-		return nil, &service.BizError{Code: 10002, Message: "Invalid password"} // Simulate invalid password Error
 	}
+	return nil, service.ErrInvalidPassword
 }
 
 func (m *MockUserService) GetByID(id int) (*e.User, error) {
@@ -164,7 +178,96 @@ func TestUserHandler_LogoutUser(t *testing.T) {
 	if w.Body.String() != `{"message":"User logged out successfully"}` {
 		t.Errorf("Expected response body to be 'User logged out successfully', got '%s'", w.Body.String())
 	}
+
+	var clearedCookie *http.Cookie
+	for _, c := range w.Result().Cookies() {
+		if c.Name == "mysession" {
+			clearedCookie = c
+		}
+	}
+	if clearedCookie == nil {
+		t.Fatalf("expected Set-Cookie header for mysession on logout")
+	}
+	if clearedCookie.MaxAge >= 0 {
+		t.Fatalf("expected logout cookie MaxAge < 0 to delete cookie, got %d", clearedCookie.MaxAge)
+	}
 	t.Log("Response Body:", w.Body.String())
+}
+
+func TestUserHandler_RegisterUser_ConflictReturns409(t *testing.T) {
+	userHandler := NewUserHandler(&MockUserService{})
+
+	w := httptest.NewRecorder()
+	ctx := GetTestGinContext(w)
+	MockJsonPost(ctx, map[string]interface{}{
+		"username": "existinguser",
+		"password": "password123",
+		"email":    "existing@mail.com",
+	})
+
+	userHandler.RegisterUser(ctx)
+
+	if w.Code != http.StatusConflict {
+		t.Fatalf("expected 409 Conflict for duplicate user, got %d (%s)", w.Code, w.Body.String())
+	}
+	if strings.Contains(w.Body.String(), "details") {
+		t.Fatalf("expected no internal details field, got %s", w.Body.String())
+	}
+}
+
+func TestUserHandler_LoginUser_InvalidCredentialsReturns401(t *testing.T) {
+	userHandler := NewUserHandler(&MockUserService{})
+
+	// Non-existent user
+	wNotFound := httptest.NewRecorder()
+	ctxNotFound := GetTestGinContextWithSession(wNotFound)
+	MockJsonPost(ctxNotFound, map[string]interface{}{
+		"username": "nonexistent",
+		"password": "password123",
+	})
+	userHandler.LoginUser(ctxNotFound)
+
+	if wNotFound.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 for non-existent user, got %d (%s)", wNotFound.Code, wNotFound.Body.String())
+	}
+
+	// Wrong password
+	wWrongPass := httptest.NewRecorder()
+	ctxWrongPass := GetTestGinContextWithSession(wWrongPass)
+	MockJsonPost(ctxWrongPass, map[string]interface{}{
+		"username": "testuser",
+		"password": "wrongpassword",
+	})
+	userHandler.LoginUser(ctxWrongPass)
+
+	if wWrongPass.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 for wrong password, got %d (%s)", wWrongPass.Code, wWrongPass.Body.String())
+	}
+
+	// Both responses should be identical to prevent username enumeration.
+	if wNotFound.Body.String() != wWrongPass.Body.String() {
+		t.Fatalf("expected identical generic error message for user not found and wrong password; got %q vs %q",
+			wNotFound.Body.String(), wWrongPass.Body.String())
+	}
+	if strings.Contains(wWrongPass.Body.String(), "details") {
+		t.Fatalf("expected no internal details field, got %s", wWrongPass.Body.String())
+	}
+
+	// Unexpected internal error returns 500 without leaking err.Error() or details.
+	wInternal := httptest.NewRecorder()
+	ctxInternal := GetTestGinContextWithSession(wInternal)
+	MockJsonPost(ctxInternal, map[string]interface{}{
+		"username": "dberror",
+		"password": "password123",
+	})
+	userHandler.LoginUser(ctxInternal)
+
+	if wInternal.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500 for unexpected error, got %d (%s)", wInternal.Code, wInternal.Body.String())
+	}
+	if strings.Contains(wInternal.Body.String(), "details") || strings.Contains(wInternal.Body.String(), "timeout") {
+		t.Fatalf("expected internal error details not to be leaked, got %s", wInternal.Body.String())
+	}
 }
 
 func TestUserHandler_ResetPassword(t *testing.T) {
@@ -313,5 +416,54 @@ func TestUserHandler_LoginMergesGuestSession(t *testing.T) {
 	}
 	if isGuest, _ := sessions.Default(ctx).Get("isGuest").(bool); isGuest {
 		t.Fatalf("expected session isGuest to be false after login")
+	}
+}
+
+func TestUserHandler_LogoutUsesConfiguredEnv(t *testing.T) {
+	t.Setenv("APP_ENV", "development")
+	userHandler := NewUserHandlerWithEnv(&MockUserService{}, "production")
+
+	w := httptest.NewRecorder()
+	ctx := GetTestGinContextWithSession(w)
+	session := sessions.Default(ctx)
+	session.Set("userID", 1)
+	if err := session.Save(); err != nil {
+		t.Fatalf("failed to save session: %v", err)
+	}
+
+	userHandler.LogoutUser(ctx)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d (%s)", w.Code, w.Body.String())
+	}
+
+	var clearedCookie *http.Cookie
+	for _, c := range w.Result().Cookies() {
+		if c.Name == "mysession" {
+			clearedCookie = c
+		}
+	}
+	if clearedCookie == nil {
+		t.Fatalf("expected Set-Cookie header for mysession on logout")
+	}
+	if clearedCookie.MaxAge >= 0 || !clearedCookie.Secure {
+		t.Fatalf("expected Secure=true and MaxAge<0 from injected production env, got Secure=%v MaxAge=%d",
+			clearedCookie.Secure, clearedCookie.MaxAge)
+	}
+}
+
+func TestUserHandler_RegisterPasswordTooLongReturns400(t *testing.T) {
+	userHandler := NewUserHandler(&MockUserService{})
+
+	w := httptest.NewRecorder()
+	ctx := GetTestGinContext(w)
+	MockJsonPost(ctx, map[string]interface{}{
+		"username": "toolong",
+		"password": "password123",
+		"email":    "toolong@mail.com",
+	})
+
+	userHandler.RegisterUser(ctx)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 Bad Request for ErrPasswordTooLong, got %d (%s)", w.Code, w.Body.String())
 	}
 }

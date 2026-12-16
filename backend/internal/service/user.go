@@ -4,6 +4,11 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"net/http"
+	"strings"
+
+	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
 
 	e "github.com/n3xtchen/gin-3at/internal/domain/entity"
 	repo "github.com/n3xtchen/gin-3at/internal/domain/repository"
@@ -22,6 +27,8 @@ var (
 	ErrUserResetPasswordFailed = &BizError{Code: 10005, Message: "User reset password failed"}
 	// ErrNotGuestAccount is returned when attempting a guest-only operation on a registered account.
 	ErrNotGuestAccount = &BizError{Code: 400, Message: "Account is already registered"}
+	// ErrPasswordTooLong is returned when a password exceeds bcrypt's 72-byte limit.
+	ErrPasswordTooLong = &BizError{Code: http.StatusBadRequest, Message: "Password exceeds maximum length of 72 bytes"}
 )
 
 type UserService interface {
@@ -61,22 +68,52 @@ func NewUserService(userRepo repo.UserRepository) UserService {
 	}
 }
 
+func hashPassword(password string) (string, error) {
+	hashed, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		if errors.Is(err, bcrypt.ErrPasswordTooLong) {
+			return "", ErrPasswordTooLong
+		}
+		return "", err
+	}
+	return string(hashed), nil
+}
+
+func isDuplicateKeyError(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, ErrUserAlreadyExists) || errors.Is(err, gorm.ErrDuplicatedKey) {
+		return true
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "Duplicate entry") || strings.Contains(msg, "UNIQUE constraint failed")
+}
+
 func (s *UserServiceImp) Register(user *e.User) error {
-
-	// Check if the user already existingUser
-	existingUser, _ := s.UserRepo.FindBy(user.Username)
-	if existingUser != nil {
-		return ErrUserRegistrationFailed
+	// Check if username or email is already registered
+	if existingUser, err := s.UserRepo.FindBy(user.Username); err == nil && existingUser != nil {
+		return ErrUserAlreadyExists
+	}
+	if user.Email != "" {
+		if existingByEmail, err := s.UserRepo.FindBy(user.Email); err == nil && existingByEmail != nil {
+			return ErrUserAlreadyExists
+		}
 	}
 
-	err := s.UserRepo.Create(user)
+	hashedPassword, err := hashPassword(user.Password)
 	if err != nil {
+		if errors.Is(err, ErrPasswordTooLong) {
+			return ErrPasswordTooLong
+		}
 		return ErrUserRegistrationFailed
 	}
+	user.Password = hashedPassword
 
-	// Check if the user already existing
-	_, err = s.UserRepo.FindBy(user.Username)
-	if err != nil {
+	if err := s.UserRepo.Create(user); err != nil {
+		if isDuplicateKeyError(err) {
+			return ErrUserAlreadyExists
+		}
 		return ErrUserRegistrationFailed
 	}
 
@@ -90,8 +127,16 @@ func (s *UserServiceImp) ResetPassword(username, newPassword string) error {
 		return ErrUserNotFound
 	}
 
+	hashedPassword, err := hashPassword(newPassword)
+	if err != nil {
+		if errors.Is(err, ErrPasswordTooLong) {
+			return ErrPasswordTooLong
+		}
+		return ErrUserResetPasswordFailed
+	}
+
 	// Reset the password
-	err = s.UserRepo.ResetPassword(existingUser, newPassword)
+	err = s.UserRepo.ResetPassword(existingUser, hashedPassword)
 	if err != nil {
 		return ErrUserResetPasswordFailed
 	}
@@ -100,16 +145,14 @@ func (s *UserServiceImp) ResetPassword(username, newPassword string) error {
 }
 
 func (s *UserServiceImp) Login(username, password string) (*e.User, error) {
-
-	// Check if the use exists
+	// Check if the user exists
 	existingUser, err := s.UserRepo.FindBy(username)
 	if err != nil || existingUser == nil {
 		return nil, ErrUserNotFound
 	}
 
-	// Check if the password matches
-	passwordMatch, err := s.UserRepo.CheckPassword(existingUser, password)
-	if err != nil || !passwordMatch {
+	// Verify password using bcrypt
+	if err := bcrypt.CompareHashAndPassword([]byte(existingUser.Password), []byte(password)); err != nil {
 		return nil, ErrInvalidPassword
 	}
 
@@ -132,10 +175,14 @@ func (s *UserServiceImp) CreateGuest() (*e.User, error) {
 		return nil, err
 	}
 	token := hex.EncodeToString(buf)
+	hashedPassword, err := hashPassword("guest_" + token)
+	if err != nil {
+		return nil, err
+	}
 	guest := &e.User{
 		Username: "g_" + token,
 		Email:    "g_" + token + "@guest.local",
-		Password: "guest_" + token,
+		Password: hashedPassword,
 		IsGuest:  true,
 	}
 	if err := s.UserRepo.Create(guest); err != nil {
@@ -160,9 +207,14 @@ func (s *UserServiceImp) UpgradeGuest(guestID int, username, email, password str
 		return nil, ErrUserAlreadyExists
 	}
 
-	upgraded, err := s.UserRepo.UpgradeGuest(guestID, username, email, password)
+	hashedPassword, err := hashPassword(password)
 	if err != nil {
-		if errors.Is(err, ErrUserAlreadyExists) {
+		return nil, err
+	}
+
+	upgraded, err := s.UserRepo.UpgradeGuest(guestID, username, email, hashedPassword)
+	if err != nil {
+		if isDuplicateKeyError(err) {
 			return nil, ErrUserAlreadyExists
 		}
 		return nil, err

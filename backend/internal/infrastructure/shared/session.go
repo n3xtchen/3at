@@ -1,6 +1,7 @@
 package shared
 
 import (
+	"crypto/sha256"
 	"net/http"
 
 	"github.com/gin-contrib/sessions"
@@ -13,6 +14,21 @@ import (
 const (
 	DefaultKey = "session-3at"
 )
+
+// DeriveSessionKeys derives independent 32-byte authentication and 32-byte
+// encryption keys from the application secret using domain-separated SHA-256.
+func DeriveSessionKeys(secret string) (authKey, encKey []byte) {
+	authSum := sha256.Sum256([]byte("session-auth:" + secret))
+	encSum := sha256.Sum256([]byte("session-enc:" + secret))
+	return authSum[:], encSum[:]
+}
+
+// NewEncryptedCookieStore creates a cookie.Store with both authentication and
+// encryption keys derived from secret so session payloads are encrypted.
+func NewEncryptedCookieStore(secret string) cookie.Store {
+	authKey, encKey := DeriveSessionKeys(secret)
+	return cookie.NewStore(authKey, encKey)
+}
 
 // BuildSessionOptions builds cookie session options based on runtime environment and maxAge.
 func BuildSessionOptions(env string, maxAge int) sessions.Options {
