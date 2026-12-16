@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Checkout from './Checkout';
 import { cartContext, type CartItem } from '../../contexts/CartContext';
-import type { ServiceType } from '../../types/api';
+import type { ServiceType, StoreInfoDto } from '../../types/api';
 import type { FulfillmentMode } from '../../utils/menuRules';
 
 vi.mock('@vis.gl/react-google-maps', () => ({
@@ -38,10 +38,12 @@ function renderCheckout({
   initialServiceType = 'pickup',
   items = SAMPLE_CART,
   cashOrderSpy = vi.fn().mockResolvedValue({ status: 201 }),
+  storeInfo = null,
 }: {
   initialServiceType?: ServiceType;
   items?: CartItem[];
   cashOrderSpy?: ReturnType<typeof vi.fn>;
+  storeInfo?: StoreInfoDto | null;
 } = {}) {
   function Harness() {
     const [serviceType, setServiceType] = useState<ServiceType>(initialServiceType);
@@ -65,7 +67,7 @@ function renderCheckout({
             setScheduledAt,
             tipCents,
             setTipCents,
-            storeInfo: null,
+            storeInfo,
             quote: null,
           }}
         >
@@ -117,5 +119,35 @@ describe('Checkout', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Schedule' }));
     const slotSelect = screen.getByLabelText(/Scheduled Delivery Time/i);
     expect(slotSelect.tagName).toBe('SELECT');
+  });
+
+  it('formats Sales Tax label dynamically from storeInfo.tax_rate without NJ hardcoding', () => {
+    renderCheckout({
+      storeInfo: {
+        name: 'Test Store',
+        address: '100 Main St',
+        phone: '2015550100',
+        timezone: 'America/New_York',
+        is_open: true,
+        server_time: '2026-04-15T16:00:00Z',
+        hours: [],
+        lunch_window: {
+          days: [],
+          start: '',
+          end: '',
+          timezone: 'America/New_York',
+          is_active_now: false,
+          label: '',
+        },
+        pickup_prep_minutes: { min: 15, max: 20 },
+        delivery_eta_minutes: { min: 40, max: 55 },
+        delivery_fee_cents: 300,
+        min_delivery_subtotal_cents: 1500,
+        tax_rate: 0,
+      },
+    });
+
+    expect(screen.getByText('Sales Tax (0%)')).toBeInTheDocument();
+    expect(screen.queryByText(/NJ Sales Tax/i)).not.toBeInTheDocument();
   });
 });

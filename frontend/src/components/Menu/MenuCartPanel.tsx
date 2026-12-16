@@ -321,7 +321,7 @@ export default function MenuCartPanel({
           </div>
         )}
         <div className="mb-1 flex justify-between text-[12.5px] tabular-nums text-[var(--text-secondary)]">
-          <span>NJ Sales Tax ({taxRatePct})</span>
+          <span>Sales Tax ({taxRatePct})</span>
           <span>{formatCents(taxCents)}</span>
         </div>
         {effectiveTipCents > 0 && (

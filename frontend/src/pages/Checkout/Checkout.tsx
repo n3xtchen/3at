@@ -1,4 +1,4 @@
-import { useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFormik } from 'formik';
 import * as Yup from 'yup';
 import { Link, useNavigate } from 'react-router-dom';
@@ -18,6 +18,7 @@ import {
   calculateEstimatedTaxCents,
   DEFAULT_DELIVERY_FEE_CENTS,
   DEFAULT_MIN_DELIVERY_SUBTOTAL_CENTS,
+  NJ_SALES_TAX_RATE,
   type FulfillmentMode,
 } from '../../utils/menuRules';
 import { isValidUSPhone, normalizeUSPhone } from '../../utils/phone';
@@ -120,8 +121,10 @@ export default function Checkout() {
     (isDelivery && subtotalCents > 0
       ? storeInfo?.delivery_fee_cents ?? DEFAULT_DELIVERY_FEE_CENTS
       : 0);
+  const taxRate = storeInfo?.tax_rate ?? NJ_SALES_TAX_RATE;
+  const taxRatePct = `${Number((taxRate * 100).toFixed(3))}%`;
   const taxCents =
-    quote?.tax_cents ?? calculateEstimatedTaxCents(subtotalCents, storeInfo?.tax_rate);
+    quote?.tax_cents ?? calculateEstimatedTaxCents(subtotalCents, taxRate);
   const effectiveTipCents = quote?.tip_cents ?? Number(tipCents ?? 0);
   const totalCents =
     quote?.total_cents ?? subtotalCents + taxCents + deliveryFeeCents + effectiveTipCents;
@@ -260,10 +263,13 @@ export default function Checkout() {
     },
   });
 
+  const prevIsDeliveryRef = useRef(isDelivery);
   // 当 pickup/delivery 切换时重新触发表单校验
   useEffect(() => {
+    if (prevIsDeliveryRef.current === isDelivery) return;
+    prevIsDeliveryRef.current = isDelivery;
     formik.validateForm();
-  }, [isDelivery]);
+  }, [isDelivery, formik.validateForm]);
 
   async function handleCancelPayment() {
     if (!orderId) return;
@@ -665,7 +671,7 @@ export default function Checkout() {
                       </div>
                     )}
                     <div className="flex justify-between text-[var(--text-secondary)]">
-                      <span>NJ Sales Tax (6.625%)</span>
+                      <span>Sales Tax ({taxRatePct})</span>
                       <span>{formatCents(summaryTaxCents)}</span>
                     </div>
                     {summaryTipCents > 0 && (
