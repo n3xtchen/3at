@@ -3,9 +3,12 @@ import { useFormik } from 'formik';
 import { Link, useNavigate } from 'react-router-dom';
 import * as Yup from 'yup';
 import { userContext } from '../../contexts/UserContext';
+import { useStoreInfo } from '../../contexts/StoreContext';
 
 export default function Register({ changeHref }: { changeHref: (value: string) => void }) {
   const { isLoading, errorMsg, handleRegister } = useContext(userContext);
+  const { storeInfo } = useStoreInfo();
+  const storeName = storeInfo?.name?.trim();
   const navigate = useNavigate();
 
   const validationSchema = Yup.object({
@@ -43,7 +46,9 @@ export default function Register({ changeHref }: { changeHref: (value: string) =
     <div className="mx-auto my-8 max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
       <div className="mb-6 text-center">
         <h2 className="text-2xl font-bold text-slate-900">Register Now :</h2>
-        <p className="mt-1 text-sm text-slate-500">Create your 3AT Bistro account</p>
+        <p className="mt-1 text-sm text-slate-500">
+          {storeName ? `Create your ${storeName} account` : 'Create your account'}
+        </p>
       </div>
 
       {errorMsg && (

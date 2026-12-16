@@ -3,6 +3,7 @@ import { useFormik } from 'formik';
 import { Link, useNavigate } from 'react-router-dom';
 import * as Yup from 'yup';
 import { userContext } from '../../contexts/UserContext';
+import { useStoreInfo } from '../../contexts/StoreContext';
 import type { SessionUser } from '../../types/api';
 
 export default function Login({
@@ -13,6 +14,8 @@ export default function Login({
   changeHref: (value: string) => void;
 }) {
   const { isLoading, errorMsg, handleLogin } = useContext(userContext);
+  const { storeInfo } = useStoreInfo();
+  const storeName = storeInfo?.name?.trim();
   const navigate = useNavigate();
 
   const validationSchema = Yup.object({
@@ -44,7 +47,9 @@ export default function Login({
     <div className="mx-auto my-8 max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
       <div className="mb-6 text-center">
         <h2 className="text-2xl font-bold text-slate-900">Login Now :</h2>
-        <p className="mt-1 text-sm text-slate-500">Welcome back to 3AT Bistro</p>
+        <p className="mt-1 text-sm text-slate-500">
+          {storeName ? `Welcome back to ${storeName}` : 'Welcome back'}
+        </p>
       </div>
 
       {errorMsg && (

@@ -1,8 +1,10 @@
 import { useContext, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { cartContext } from '../../contexts/CartContext';
+import { useStoreInfo } from '../../contexts/StoreContext';
 import { CART_COPY } from '../../copy/cart';
 import type { SessionUser } from '../../types/api';
+import { getStoreCityState, getStoreInitials } from '../../utils/storeDisplay';
 
 interface NavbarProps {
   userData: SessionUser | null;
@@ -12,7 +14,12 @@ interface NavbarProps {
 }
 
 export default function Navbar({ userData, deleteUserData, hash, onOpenCart }: NavbarProps) {
-  const { numOfCartItems } = useContext(cartContext);
+  const { numOfCartItems, storeInfo: cartStoreInfo } = useContext(cartContext);
+  const { storeInfo: ctxStoreInfo } = useStoreInfo();
+  const storeInfo = ctxStoreInfo ?? cartStoreInfo;
+  const storeName = storeInfo?.name?.trim() || '';
+  const storeInitials = getStoreInitials(storeInfo);
+  const cityState = getStoreCityState(storeInfo?.address);
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
   const isMenuHome = location.pathname === '/' || location.pathname === '';
@@ -42,14 +49,14 @@ export default function Navbar({ userData, deleteUserData, hash, onOpenCart }: N
             onClick={() => setMobileOpen(false)}
           >
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--brand-primary)] text-xs font-extrabold tracking-tight text-white">
-              3AT
+              {storeInitials || <i className="fa-solid fa-utensils text-xs" aria-hidden="true" />}
             </span>
             <div className="leading-tight">
               <span className="block text-[15px] font-extrabold tracking-tight text-[var(--text-primary)]">
-                3AT Bistro
+                {storeName || 'Online Ordering'}
               </span>
               <span className="hidden text-[11px] font-medium text-[var(--text-muted)] sm:block">
-                New York, NY · Pickup &amp; Delivery
+                {cityState ? `${cityState} · Pickup & Delivery` : 'Pickup & Delivery'}
               </span>
             </div>
           </Link>

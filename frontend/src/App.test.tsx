@@ -4,11 +4,38 @@ import App from './App';
 
 vi.mock('axios', () => {
   const client = {
-    get: vi.fn((url: string) =>
-      url === '/users/me'
-        ? Promise.reject({ response: { status: 401 } })
-        : Promise.resolve({ data: [] })
-    ),
+    get: vi.fn((url: string) => {
+      if (url === '/users/me') {
+        return Promise.reject({ response: { status: 401 } });
+      }
+      if (url === '/store/info') {
+        return Promise.resolve({
+          data: {
+            name: 'Happy Good Friends',
+            address: '456 Broad St, Newark, NJ 07102',
+            phone: '(973) 555-0100',
+            timezone: 'America/New_York',
+            is_open: true,
+            server_time: '2026-04-15T16:00:00Z',
+            hours: [],
+            lunch_window: {
+              days: [],
+              start: '',
+              end: '',
+              timezone: 'America/New_York',
+              is_active_now: false,
+              label: '',
+            },
+            pickup_prep_minutes: { min: 15, max: 20 },
+            delivery_eta_minutes: { min: 40, max: 55 },
+            delivery_fee_cents: 300,
+            min_delivery_subtotal_cents: 1500,
+            tax_rate: 0.06625,
+          },
+        });
+      }
+      return Promise.resolve({ data: [] });
+    }),
     post: vi.fn().mockResolvedValue({ data: [] }),
     interceptors: {
       response: { use: vi.fn() },
@@ -22,11 +49,14 @@ vi.mock('axios', () => {
 });
 
 describe('App', () => {
-  it('renders 3AT Bistro brand, Menu, Login, and Register links', async () => {
+  it('renders dynamic store brand from /store/info, Menu, Login, and Register links', async () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getAllByText('3AT Bistro').length).toBeGreaterThan(0);
+      expect(screen.getAllByText('Happy Good Friends').length).toBeGreaterThan(0);
+      expect(screen.getAllByText('HGF').length).toBeGreaterThan(0);
+      expect(document.title).toBe('Happy Good Friends — Direct Online Ordering');
+      expect(screen.queryByText('3AT Bistro')).not.toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Menu' })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Login' })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Register' })).toBeInTheDocument();

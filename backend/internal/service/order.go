@@ -25,8 +25,9 @@ const (
 type OrderPricingConfig struct {
 	TaxRate                 float64 // 如 NJ 销售税 0.06625，默认 0
 	DeliveryFeeCents        int64   // 外送配送费（美分），默认 0
-	MinDeliverySubtotalCent int64   // 外送起送价（美分），默认 1500
+	MinDeliverySubtotalCent int64   // 外送起送价（美分），默认 0（显式配置）
 	TaxIncludesDeliveryFee  bool    // 税基是否包含配送费，默认 false
+	Env                     string  // 运行环境（如 production），用于严格校验门店营业时段
 }
 
 type OrderQuoteResult struct {
@@ -65,8 +66,14 @@ func NewOrderService(db *gorm.DB, orderRepo repo.OrderRepository) OrderService {
 }
 
 func NewOrderServiceWithPricing(db *gorm.DB, orderRepo repo.OrderRepository, pricing OrderPricingConfig) OrderService {
-	if pricing.MinDeliverySubtotalCent == 0 {
-		pricing.MinDeliverySubtotalCent = DefaultMinDeliverySubtotalCents
+	if pricing.MinDeliverySubtotalCent < 0 {
+		pricing.MinDeliverySubtotalCent = 0
+	}
+	if pricing.DeliveryFeeCents < 0 {
+		pricing.DeliveryFeeCents = 0
+	}
+	if pricing.TaxRate < 0 {
+		pricing.TaxRate = 0
 	}
 	return &OrderServiceImp{
 		db:        db,
@@ -146,11 +153,11 @@ func createOrderTx(tx *gorm.DB, order *e.Order, pricing OrderPricingConfig, now 
 	// 预约模式强制校验 scheduled_at（必填、未来 15 分钟至 7 天内且在营业时段内）；
 	// 即时模式（asap）强制校验门店当前是否在营业时间内。
 	if fulfillmentMode == "schedule" {
-		if err := ValidateScheduledAt(now, order.ScheduledAt, order.RawScheduledAt, schedules); err != nil {
+		if err := ValidateScheduledAtWithEnv(now, order.ScheduledAt, order.RawScheduledAt, schedules, pricing.Env); err != nil {
 			return err
 		}
 	} else {
-		if err := ValidateStoreOpenForASAP(now, schedules); err != nil {
+		if err := ValidateStoreOpenForASAPWithEnv(now, schedules, pricing.Env); err != nil {
 			return err
 		}
 	}
@@ -416,8 +423,8 @@ func (s *OrderServiceImp) QuoteOrder(order *e.Order) (*OrderQuoteResult, error) 
 	}
 
 	minSubtotal := s.Pricing.MinDeliverySubtotalCent
-	if minSubtotal <= 0 {
-		minSubtotal = DefaultMinDeliverySubtotalCents
+	if minSubtotal < 0 {
+		minSubtotal = 0
 	}
 
 	var deliveryFeeCents int64

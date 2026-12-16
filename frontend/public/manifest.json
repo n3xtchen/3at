@@ -1,6 +1,6 @@
 {
-  "short_name": "React App",
-  "name": "Create React App Sample",
+  "short_name": "Online Ordering",
+  "name": "Direct Online Ordering",
   "icons": [
     {
       "src": "favicon.ico",

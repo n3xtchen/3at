@@ -22,6 +22,7 @@ import {
 } from '../../utils/menuRules';
 import { isValidUSPhone, normalizeUSPhone } from '../../utils/phone';
 import { formatLunchWindowLabel, generateScheduleSlots } from '../../utils/schedule';
+import { getTimezoneShortLabel } from '../../utils/storeDisplay';
 
 const STRIPE_API_KEY = import.meta.env.VITE_STRIPE_PUB_KEY as string | undefined;
 const stripePromise: Promise<Stripe | null> | null = STRIPE_API_KEY
@@ -278,7 +279,8 @@ export default function Checkout() {
     }
   }
 
-  const storeAddress = storeInfo?.address || '123 Main St, New York, NY 10001';
+  const storeAddress = storeInfo?.address?.trim() || '';
+  const tzShort = getTimezoneShortLabel(storeInfo?.timezone) || storeInfo?.timezone || '';
   const activeSummary = orderId && pendingSummary ? pendingSummary : null;
   const summaryItems = activeSummary ? activeSummary.items : items;
   const summaryIsDelivery = activeSummary ? activeSummary.isDelivery : isDelivery;
@@ -418,7 +420,7 @@ export default function Checkout() {
                         htmlFor="scheduled-at"
                         className="block text-xs font-semibold text-[var(--text-secondary)]"
                       >
-                        Scheduled {isDelivery ? 'Delivery' : 'Pickup'} Time ({storeInfo?.timezone || 'America/New_York'} · {formatLunchWindowLabel(storeInfo)} for Lunch Specials)
+                        Scheduled {isDelivery ? 'Delivery' : 'Pickup'} Time ({tzShort ? `${tzShort} · ` : ''}{formatLunchWindowLabel(storeInfo)} for Lunch Specials)
                       </label>
                       <select
                         id="scheduled-at"
@@ -441,7 +443,7 @@ export default function Checkout() {
                     <p className="text-xs text-[var(--text-secondary)]">
                       {isDelivery
                         ? `Estimated delivery in ${storeInfo?.delivery_eta_minutes?.min ?? 40}–${storeInfo?.delivery_eta_minutes?.max ?? 55} minutes · Delivery fee ${formatCents(deliveryFeeCents)} · ${formatCents(minDeliveryCents)} subtotal minimum.`
-                        : `Estimated pickup ready in ${storeInfo?.pickup_prep_minutes?.min ?? 15}–${storeInfo?.pickup_prep_minutes?.max ?? 20} minutes at ${storeAddress}.`}
+                        : `Estimated pickup ready in ${storeInfo?.pickup_prep_minutes?.min ?? 15}–${storeInfo?.pickup_prep_minutes?.max ?? 20} minutes${storeAddress ? ` at ${storeAddress}` : ''}.`}
                     </p>
                   )}
                 </div>

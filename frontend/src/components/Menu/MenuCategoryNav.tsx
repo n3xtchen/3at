@@ -20,8 +20,8 @@ export function DesktopSidebar({
   onSearchChange,
   onSelectCategory,
 }: DesktopSidebarProps) {
-  const storeName = storeInfo?.name || '3AT Bistro';
-  const storeAddress = storeInfo?.address || '123 Main St, New York, NY 10001';
+  const storeName = storeInfo?.name?.trim() || 'Online Ordering';
+  const storeAddress = storeInfo?.address?.trim() || '';
   const lunchShort = formatLunchWindowShort(storeInfo);
 
   return (
@@ -33,9 +33,11 @@ export function DesktopSidebar({
         <div className="text-[15px] font-extrabold tracking-tight text-[var(--text-primary)]">
           {storeName}
         </div>
-        <div className="mt-0.5 text-[11.5px] font-medium text-[var(--text-muted)]">
-          {storeAddress}
-        </div>
+        {storeAddress && (
+          <div className="mt-0.5 text-[11.5px] font-medium text-[var(--text-muted)]">
+            {storeAddress}
+          </div>
+        )}
       </div>
 
       {/* Desktop Search Box */}

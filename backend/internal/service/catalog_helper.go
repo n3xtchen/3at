@@ -93,8 +93,17 @@ func NormalizeUSPhone(raw string) (string, error) {
 
 // ValidateStoreOpenForASAP 校验 ASAP 模式下门店当前是否营业。
 func ValidateStoreOpenForASAP(now time.Time, schedules map[string]e.StoreSchedule) error {
+	return ValidateStoreOpenForASAPWithEnv(now, schedules, "")
+}
+
+// ValidateStoreOpenForASAPWithEnv 校验 ASAP 模式下门店当前是否营业；production 环境下缺失 store_hours 时拒绝静默回退并视为歇业。
+func ValidateStoreOpenForASAPWithEnv(now time.Time, schedules map[string]e.StoreSchedule, env string) error {
 	storeHours, ok := schedules["store_hours"]
 	if !ok {
+		if strings.EqualFold(strings.TrimSpace(env), "production") {
+			log.Printf("ERROR: ValidateStoreOpenForASAPWithEnv missing store_hours schedule in production; treating store as closed")
+			return ErrStoreClosed
+		}
 		storeHours = DefaultStoreHoursSchedule()
 	}
 	storeHoursKey := "store_hours"
@@ -109,6 +118,11 @@ func ValidateStoreOpenForASAP(now time.Time, schedules map[string]e.StoreSchedul
 
 // ValidateScheduledAt 校验预约模式下的 scheduled_at：必填、必须在 [now+15m, now+7d] 内且处于门店营业时间内。
 func ValidateScheduledAt(now time.Time, scheduledAt *time.Time, rawScheduledAt string, schedules map[string]e.StoreSchedule) error {
+	return ValidateScheduledAtWithEnv(now, scheduledAt, rawScheduledAt, schedules, "")
+}
+
+// ValidateScheduledAtWithEnv 校验预约模式下的 scheduled_at；production 环境下缺失 store_hours 时拒绝静默回退。
+func ValidateScheduledAtWithEnv(now time.Time, scheduledAt *time.Time, rawScheduledAt string, schedules map[string]e.StoreSchedule, env string) error {
 	if scheduledAt == nil {
 		return ErrInvalidScheduleTime
 	}
@@ -125,6 +139,10 @@ func ValidateScheduledAt(now time.Time, scheduledAt *time.Time, rawScheduledAt s
 
 	storeHours, ok := schedules["store_hours"]
 	if !ok {
+		if strings.EqualFold(strings.TrimSpace(env), "production") {
+			log.Printf("ERROR: ValidateScheduledAtWithEnv missing store_hours schedule in production; rejecting scheduled time")
+			return ErrInvalidScheduleTime
+		}
 		storeHours = DefaultStoreHoursSchedule()
 	}
 	storeHoursKey := "store_hours"

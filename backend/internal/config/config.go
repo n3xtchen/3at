@@ -18,9 +18,15 @@ type Config struct {
 	DeliveryFeeCents         int64   `env:"DELIVERY_FEE_CENTS" envDefault:"300"`
 	MinDeliverySubtotalCents int64   `env:"MIN_DELIVERY_SUBTOTAL_CENTS" envDefault:"1500"`
 	StoreName                string  `env:"STORE_NAME" envDefault:"3AT Bistro"`
+	StoreShortName           string  `env:"STORE_SHORT_NAME"`
 	StoreAddress             string  `env:"STORE_ADDRESS" envDefault:"123 Main St, New York, NY 10001"`
 	StorePhone               string  `env:"STORE_PHONE" envDefault:"(212) 555-0199"`
 	StoreTimezone            string  `env:"STORE_TIMEZONE" envDefault:"America/New_York"`
+	PickupPrepMinMinutes     int     `env:"PICKUP_PREP_MIN_MINUTES" envDefault:"15"`
+	PickupPrepMaxMinutes     int     `env:"PICKUP_PREP_MAX_MINUTES" envDefault:"20"`
+	DeliveryETAMinMinutes    int     `env:"DELIVERY_ETA_MIN_MINUTES" envDefault:"40"`
+	DeliveryETAMaxMinutes    int     `env:"DELIVERY_ETA_MAX_MINUTES" envDefault:"55"`
+	TaxIncludesDeliveryFee   bool    `env:"TAX_INCLUDES_DELIVERY_FEE" envDefault:"false"`
 	MySQL                    MySQLConfig
 	Redis                    RedisConfig
 	Stripe                   StripeConfig

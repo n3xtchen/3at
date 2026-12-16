@@ -1,8 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="3AT Bistro Dish">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Dish placeholder">
   <rect width="400" height="400" rx="24" fill="#f8fafc"/>
-  <circle cx="200" cy="176" r="72" fill="#e2e8f0"/>
-  <circle cx="200" cy="176" r="52" fill="#ffffff" stroke="#cbd5e1" stroke-width="4"/>
-  <path d="M174 178c0-15 11-26 26-26s26 11 26 26" fill="none" stroke="#f97316" stroke-width="6" stroke-linecap="round"/>
-  <rect x="164" y="186" width="72" height="10" rx="5" fill="#94a3b8"/>
-  <text x="200" y="302" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="600" fill="#475569">3AT Bistro</text>
+  <circle cx="200" cy="186" r="72" fill="#e2e8f0"/>
+  <circle cx="200" cy="186" r="52" fill="#ffffff" stroke="#cbd5e1" stroke-width="4"/>
+  <path d="M174 188c0-15 11-26 26-26s26 11 26 26" fill="none" stroke="#f97316" stroke-width="6" stroke-linecap="round"/>
+  <rect x="164" y="196" width="72" height="10" rx="5" fill="#94a3b8"/>
 </svg>

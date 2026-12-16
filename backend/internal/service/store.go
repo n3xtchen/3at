@@ -12,12 +12,18 @@ import (
 
 type StoreConfig struct {
 	Name                     string
+	ShortName                string
 	Address                  string
 	Phone                    string
 	Timezone                 string
+	PickupPrepMinMinutes     int
+	PickupPrepMaxMinutes     int
+	DeliveryETAMinMinutes    int
+	DeliveryETAMaxMinutes    int
 	DeliveryFeeCents         int64
 	MinDeliverySubtotalCents int64
 	TaxRate                  float64
+	Env                      string
 }
 
 type MinutesRange struct {
@@ -43,6 +49,7 @@ type LunchWindowRes struct {
 
 type StoreInfo struct {
 	Name                     string             `json:"name"`
+	ShortName                string             `json:"short_name,omitempty"`
 	Address                  string             `json:"address"`
 	Phone                    string             `json:"phone"`
 	Timezone                 string             `json:"timezone"`
@@ -68,29 +75,50 @@ type StoreServiceImp struct {
 }
 
 func NewStoreService(productRepo repo.ProductRepository, cfg StoreConfig) StoreService {
-	if cfg.Name == "" {
-		cfg.Name = "3AT Bistro"
-	}
-	if cfg.Address == "" {
-		cfg.Address = "123 Main St, New York, NY 10001"
-	}
-	if cfg.Phone == "" {
-		cfg.Phone = "(212) 555-0199"
-	}
+	cfg.Name = strings.TrimSpace(cfg.Name)
+	cfg.ShortName = strings.TrimSpace(cfg.ShortName)
+	cfg.Address = strings.TrimSpace(cfg.Address)
+	cfg.Phone = strings.TrimSpace(cfg.Phone)
+	cfg.Timezone = strings.TrimSpace(cfg.Timezone)
 	if cfg.Timezone == "" {
 		cfg.Timezone = DefaultStoreTimezone
 	}
-	if cfg.MinDeliverySubtotalCents <= 0 {
-		cfg.MinDeliverySubtotalCents = DefaultMinDeliverySubtotalCents
+	if cfg.DeliveryFeeCents < 0 {
+		log.Printf("WARN: invalid negative DeliveryFeeCents %d; clamping to 0", cfg.DeliveryFeeCents)
+		cfg.DeliveryFeeCents = 0
 	}
-	if cfg.TaxRate <= 0 {
-		cfg.TaxRate = DefaultNJSalesTaxRate
+	if cfg.MinDeliverySubtotalCents < 0 {
+		log.Printf("WARN: invalid negative MinDeliverySubtotalCents %d; clamping to 0", cfg.MinDeliverySubtotalCents)
+		cfg.MinDeliverySubtotalCents = 0
+	}
+	if cfg.TaxRate < 0 {
+		log.Printf("WARN: invalid negative TaxRate %v; clamping to 0", cfg.TaxRate)
+		cfg.TaxRate = 0
+	}
+	if cfg.PickupPrepMinMinutes <= 0 {
+		cfg.PickupPrepMinMinutes = 15
+	}
+	if cfg.PickupPrepMaxMinutes <= 0 || cfg.PickupPrepMaxMinutes < cfg.PickupPrepMinMinutes {
+		cfg.PickupPrepMaxMinutes = maxInt(20, cfg.PickupPrepMinMinutes)
+	}
+	if cfg.DeliveryETAMinMinutes <= 0 {
+		cfg.DeliveryETAMinMinutes = 40
+	}
+	if cfg.DeliveryETAMaxMinutes <= 0 || cfg.DeliveryETAMaxMinutes < cfg.DeliveryETAMinMinutes {
+		cfg.DeliveryETAMaxMinutes = maxInt(55, cfg.DeliveryETAMinMinutes)
 	}
 	return &StoreServiceImp{
 		productRepo: productRepo,
 		cfg:         cfg,
 		NowFunc:     time.Now,
 	}
+}
+
+func maxInt(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
 }
 
 func (s *StoreServiceImp) GetStoreInfo() (*StoreInfo, error) {
@@ -115,24 +143,24 @@ func (s *StoreServiceImp) GetStoreInfo() (*StoreInfo, error) {
 
 	storeHours, ok := schedules["store_hours"]
 	if !ok {
-		storeHours = DefaultStoreHoursSchedule()
-		storeHours.Timezone = s.cfg.Timezone
-	}
-	lunchSched, ok := schedules["lunch_window"]
-	if !ok {
-		lunchSched = DefaultLunchWindowSchedule()
-		lunchSched.Timezone = s.cfg.Timezone
+		if strings.EqualFold(strings.TrimSpace(s.cfg.Env), "production") {
+			log.Printf("ERROR: StoreService.GetStoreInfo missing store_hours schedule in production; treating store as closed")
+			storeHours = e.StoreSchedule{
+				ScheduleKey: "store_hours",
+				Timezone:    s.cfg.Timezone,
+				Rules:       nil,
+			}
+		} else {
+			storeHours = DefaultStoreHoursSchedule()
+			storeHours.Timezone = s.cfg.Timezone
+		}
 	}
 
 	storeHoursKey := "store_hours"
-	lunchKey := "lunch_window"
 	schedMap := map[string]e.StoreSchedule{
 		storeHoursKey: storeHours,
-		lunchKey:      lunchSched,
 	}
-
 	isOpen := IsWithinSchedule(now, &storeHoursKey, schedMap)
-	isLunchActive := IsWithinSchedule(now, &lunchKey, schedMap)
 
 	hours := make([]StoreHourRuleRes, 0, len(storeHours.Rules))
 	for _, rule := range storeHours.Rules {
@@ -144,22 +172,32 @@ func (s *StoreServiceImp) GetStoreInfo() (*StoreInfo, error) {
 		})
 	}
 
-	lunchDays := []int{1, 3, 4, 5}
-	lunchStart := "11:00"
-	lunchEnd := "15:00"
-	if len(lunchSched.Rules) > 0 {
+	lunchSched, hasLunch := schedules["lunch_window"]
+	lunchDays := []int{}
+	lunchStart := ""
+	lunchEnd := ""
+	lunchLabel := ""
+	isLunchActive := false
+	tz := s.cfg.Timezone
+	if hasLunch && len(lunchSched.Rules) > 0 {
+		lunchKey := "lunch_window"
+		if lunchSched.Timezone == "" {
+			lunchSched.Timezone = s.cfg.Timezone
+		}
+		schedMap[lunchKey] = lunchSched
+		isLunchActive = IsWithinSchedule(now, &lunchKey, schedMap)
 		lunchDays = lunchSched.Rules[0].Days
 		lunchStart = lunchSched.Rules[0].Start
 		lunchEnd = lunchSched.Rules[0].End
-	}
-
-	tz := s.cfg.Timezone
-	if lunchSched.Timezone != "" {
-		tz = lunchSched.Timezone
+		lunchLabel = formatScheduleRuleLabel(lunchDays, lunchStart, lunchEnd, " ")
+		if lunchSched.Timezone != "" {
+			tz = lunchSched.Timezone
+		}
 	}
 
 	return &StoreInfo{
 		Name:       s.cfg.Name,
+		ShortName:  s.cfg.ShortName,
 		Address:    s.cfg.Address,
 		Phone:      s.cfg.Phone,
 		Timezone:   tz,
@@ -172,10 +210,10 @@ func (s *StoreServiceImp) GetStoreInfo() (*StoreInfo, error) {
 			End:         lunchEnd,
 			Timezone:    tz,
 			IsActiveNow: isLunchActive,
-			Label:       formatScheduleRuleLabel(lunchDays, lunchStart, lunchEnd, " "),
+			Label:       lunchLabel,
 		},
-		PickupPrepMinutes:        MinutesRange{Min: 15, Max: 20},
-		DeliveryETAMinutes:       MinutesRange{Min: 40, Max: 55},
+		PickupPrepMinutes:        MinutesRange{Min: s.cfg.PickupPrepMinMinutes, Max: s.cfg.PickupPrepMaxMinutes},
+		DeliveryETAMinutes:       MinutesRange{Min: s.cfg.DeliveryETAMinMinutes, Max: s.cfg.DeliveryETAMaxMinutes},
 		DeliveryFeeCents:         s.cfg.DeliveryFeeCents,
 		MinDeliverySubtotalCents: s.cfg.MinDeliverySubtotalCents,
 		TaxRate:                  s.cfg.TaxRate,

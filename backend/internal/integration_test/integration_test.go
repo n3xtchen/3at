@@ -133,6 +133,9 @@ func setupTestServer() *gin.Engine {
 	favoriteService := service.NewFavoriteService(favoriteRepository, productRepository)
 	paymentService := service.NewPaymentServiceWithPricing(db, paymentGateway, "usd", pricing)
 	storeService := service.NewStoreService(productRepository, service.StoreConfig{
+		Name:                     "Test Kitchen",
+		Address:                  "100 Test Ave, Newark, NJ 07102",
+		Phone:                    "(973) 555-0100",
 		DeliveryFeeCents:         300,
 		MinDeliverySubtotalCents: service.DefaultMinDeliverySubtotalCents,
 		TaxRate:                  service.DefaultNJSalesTaxRate,

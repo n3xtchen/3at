@@ -147,7 +147,7 @@ export default function AddressForm({
               type="text"
               name="city"
               id="city"
-              placeholder="New York, NY"
+              placeholder="City, State"
               autoComplete="address-level2"
             />
             {formik.errors.city && formik.touched.city && (

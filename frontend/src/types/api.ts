@@ -18,6 +18,7 @@ export interface LunchWindowDto {
 
 export interface StoreInfoDto {
   name: string;
+  short_name?: string;
   address: string;
   phone: string;
   timezone: string;

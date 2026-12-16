@@ -8,12 +8,12 @@ import slider5 from '../../assets/img/grocery-banner.png';
 import slider6 from '../../assets/img/slider-2.jpeg';
 
 const slides = [
-  { src: slider1, alt: '3AT Bistro featured dishes' },
-  { src: slider2, alt: '3AT Bistro seasonal specials' },
-  { src: slider3, alt: '3AT Bistro daily favorites' },
-  { src: slider4, alt: '3AT Bistro combo banner' },
-  { src: slider5, alt: '3AT Bistro fresh kitchen' },
-  { src: slider6, alt: '3AT Bistro special deals' },
+  { src: slider1, alt: 'Featured dishes' },
+  { src: slider2, alt: 'Seasonal specials' },
+  { src: slider3, alt: 'Daily favorites' },
+  { src: slider4, alt: 'Combo banner' },
+  { src: slider5, alt: 'Fresh kitchen' },
+  { src: slider6, alt: 'Special deals' },
 ];
 
 export default function MainSlider() {

@@ -57,3 +57,26 @@ func TestTaxRateDefaultAndOverride(t *testing.T) {
 		t.Fatalf("expected overridden TaxRate=0.07, got %v", confOverride.TaxRate)
 	}
 }
+
+func TestStoreExtraEnvVars(t *testing.T) {
+	t.Setenv("STORE_SHORT_NAME", "HGF")
+	t.Setenv("PICKUP_PREP_MIN_MINUTES", "10")
+	t.Setenv("PICKUP_PREP_MAX_MINUTES", "15")
+	t.Setenv("DELIVERY_ETA_MIN_MINUTES", "30")
+	t.Setenv("DELIVERY_ETA_MAX_MINUTES", "45")
+	t.Setenv("TAX_INCLUDES_DELIVERY_FEE", "true")
+
+	conf := InitConfig()
+	if conf.StoreShortName != "HGF" {
+		t.Fatalf("expected StoreShortName=HGF, got %q", conf.StoreShortName)
+	}
+	if conf.PickupPrepMinMinutes != 10 || conf.PickupPrepMaxMinutes != 15 {
+		t.Fatalf("unexpected pickup prep minutes: %d-%d", conf.PickupPrepMinMinutes, conf.PickupPrepMaxMinutes)
+	}
+	if conf.DeliveryETAMinMinutes != 30 || conf.DeliveryETAMaxMinutes != 45 {
+		t.Fatalf("unexpected delivery eta minutes: %d-%d", conf.DeliveryETAMinMinutes, conf.DeliveryETAMaxMinutes)
+	}
+	if !conf.TaxIncludesDeliveryFee {
+		t.Fatalf("expected TaxIncludesDeliveryFee=true")
+	}
+}

@@ -63,8 +63,14 @@ func NewPaymentServiceWithPricing(db *gorm.DB, gateway PaymentGateway, currency 
 	if currency == "" {
 		currency = "usd"
 	}
-	if pricing.MinDeliverySubtotalCent == 0 {
-		pricing.MinDeliverySubtotalCent = DefaultMinDeliverySubtotalCents
+	if pricing.MinDeliverySubtotalCent < 0 {
+		pricing.MinDeliverySubtotalCent = 0
+	}
+	if pricing.DeliveryFeeCents < 0 {
+		pricing.DeliveryFeeCents = 0
+	}
+	if pricing.TaxRate < 0 {
+		pricing.TaxRate = 0
 	}
 	return &PaymentServiceImp{
 		db:       db,

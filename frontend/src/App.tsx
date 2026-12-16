@@ -19,6 +19,7 @@ import UpgradeAccount from './pages/UpgradeAccount/UpgradeAccount';
 
 import { UserContextProvider } from './contexts/UserContext';
 import { ProductContextProvider } from './contexts/ProductContext';
+import { StoreContextProvider } from './contexts/StoreContext';
 import { authApi } from './api/auth';
 import { setUnauthorizedHandler } from './api/client';
 import type { SessionUser } from './types/api';
@@ -82,16 +83,18 @@ function App() {
   }
  
   return <>
-    <UserContextProvider>
-      <ProductContextProvider>
-        <CartContextProvider userData={userData} onGuestSession={saveUserData}>
-          <WishListContextProvider userData={userData}>
-            <Toaster/>
-            <RouterProvider router={routers} />
-          </WishListContextProvider>
-        </CartContextProvider>
-      </ProductContextProvider>
-    </UserContextProvider>
+    <StoreContextProvider>
+      <UserContextProvider>
+        <ProductContextProvider>
+          <CartContextProvider userData={userData} onGuestSession={saveUserData}>
+            <WishListContextProvider userData={userData}>
+              <Toaster/>
+              <RouterProvider router={routers} />
+            </WishListContextProvider>
+          </CartContextProvider>
+        </ProductContextProvider>
+      </UserContextProvider>
+    </StoreContextProvider>
   </> 
 }
 

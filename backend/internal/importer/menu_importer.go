@@ -3,6 +3,7 @@ package importer
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
 	"os"
 	"path"
@@ -27,9 +28,10 @@ type ImportStats struct {
 	ImagesMapped          int
 }
 
-// ImportOptions 控制菜单导入的可选增强行为（例如将相对图片路径映射为外部图床/Google Drive 直链）。
+// ImportOptions 控制菜单导入的可选增强行为（例如将相对图片路径映射为外部图床/Google Drive 直链，或启用严格校验模式）。
 type ImportOptions struct {
 	ImageMap map[string]string
+	Strict   bool
 }
 
 // LoadImageMap 从 JSON 文件加载「原路径或文件名 -> 目标图片 URL」映射表。
@@ -97,13 +99,27 @@ func ImportMenuFromXLSXWithOptions(db *gorm.DB, xlsxPath string, opts ImportOpti
 		}
 	}
 
+	timezone := strings.TrimSpace(storeConfigMap["timezone"])
+	if timezone == "" {
+		if opts.Strict {
+			return nil, fmt.Errorf("strict mode: store_config is missing required 'timezone'")
+		}
+		log.Printf("WARN: store_config is missing 'timezone'; falling back to default %q", "America/New_York")
+		timezone = "America/New_York"
+	}
+	if !hasAnyStoreHoursKey(storeConfigMap) {
+		if opts.Strict {
+			return nil, fmt.Errorf("strict mode: store_config is missing required hours_mon..hours_sun")
+		}
+		log.Printf("WARN: store_config is missing hours_mon..hours_sun; falling back to demo default schedule")
+	}
+	if strings.TrimSpace(storeConfigMap["lunch_window"]) == "" {
+		log.Printf("WARN: store_config is missing 'lunch_window'; falling back to default 11:00-15:00")
+	}
+
 	stats := &ImportStats{}
 
 	err = db.Transaction(func(tx *gorm.DB) error {
-		timezone := strings.TrimSpace(storeConfigMap["timezone"])
-		if timezone == "" {
-			timezone = "America/New_York"
-		}
 		closedDays := parseClosedDays(storeConfigMap)
 
 		// 1a. 幂等写入 store_schedules（store_hours：从 store_config.hours_mon..hours_sun 与 closed_days 解析）
@@ -523,30 +539,34 @@ func parseClosedDays(storeConfig map[string]string) map[int]bool {
 	return closed
 }
 
+var storeHoursDayKeys = []struct {
+	isoDay int
+	key    string
+}{
+	{1, "hours_mon"},
+	{2, "hours_tue"},
+	{3, "hours_wed"},
+	{4, "hours_thu"},
+	{5, "hours_fri"},
+	{6, "hours_sat"},
+	{7, "hours_sun"},
+}
+
+func hasAnyStoreHoursKey(storeConfig map[string]string) bool {
+	for _, dk := range storeHoursDayKeys {
+		if strings.TrimSpace(storeConfig[dk.key]) != "" {
+			return true
+		}
+	}
+	return false
+}
+
 // parseStoreHoursRules 解析 store_config.hours_mon..hours_sun 与 closed_days 生成营业时间规则；
 // 若未提供任何 hours_* 字段则回退到默认营业时间（周一/三-六 11:00-22:00，周日 12:00-22:00，周二公休）。
 func parseStoreHoursRules(storeConfig map[string]string, closedDays map[int]bool) []m.ScheduleRule {
-	dayKeys := []struct {
-		isoDay int
-		key    string
-	}{
-		{1, "hours_mon"},
-		{2, "hours_tue"},
-		{3, "hours_wed"},
-		{4, "hours_thu"},
-		{5, "hours_fri"},
-		{6, "hours_sat"},
-		{7, "hours_sun"},
-	}
+	dayKeys := storeHoursDayKeys
 
-	hasAnyHoursKey := false
-	for _, dk := range dayKeys {
-		if strings.TrimSpace(storeConfig[dk.key]) != "" {
-			hasAnyHoursKey = true
-			break
-		}
-	}
-	if !hasAnyHoursKey {
+	if !hasAnyStoreHoursKey(storeConfig) {
 		return []m.ScheduleRule{
 			{Days: filterOutClosedDays([]int{1, 3, 4, 5, 6}, closedDays), Start: "11:00", End: "22:00"},
 			{Days: filterOutClosedDays([]int{7}, closedDays), Start: "12:00", End: "22:00"},

@@ -14,13 +14,16 @@ func main() {
 	xlsxPath := flag.String("file", "", "Path to menu_catalog.xlsx")
 	imageMapPath := flag.String("image-map", "", "Optional path to JSON mapping image filename/path -> external URL")
 	reset := flag.Bool("reset", false, "Drop and recreate catalog tables before importing")
+	strict := flag.Bool("strict", false, "Fail when store_config is missing timezone or hours_* instead of falling back to demo defaults")
 	flag.Parse()
 
 	if *xlsxPath == "" {
 		log.Fatal("missing required flag: --file <path-to-xlsx>")
 	}
 
-	var opts importer.ImportOptions
+	opts := importer.ImportOptions{
+		Strict: *strict,
+	}
 	if *imageMapPath != "" {
 		imageMap, err := importer.LoadImageMap(*imageMapPath)
 		if err != nil {

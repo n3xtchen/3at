@@ -68,6 +68,8 @@ func main() {
 		TaxRate:                 appConf.TaxRate,
 		DeliveryFeeCents:        appConf.DeliveryFeeCents,
 		MinDeliverySubtotalCent: appConf.MinDeliverySubtotalCents,
+		TaxIncludesDeliveryFee:  appConf.TaxIncludesDeliveryFee,
+		Env:                     appConf.Env,
 	}
 	paymentGateway := payment.NewStripeGateway(appConf.Stripe.SecretKey, appConf.Stripe.WebhookSecret)
 	userService := service.NewUserService(userRepository)
@@ -79,12 +81,18 @@ func main() {
 	paymentService := service.NewPaymentServiceWithPricing(db, paymentGateway, appConf.Stripe.Currency, pricing)
 	storeService := service.NewStoreService(productRepository, service.StoreConfig{
 		Name:                     appConf.StoreName,
+		ShortName:                appConf.StoreShortName,
 		Address:                  appConf.StoreAddress,
 		Phone:                    appConf.StorePhone,
 		Timezone:                 appConf.StoreTimezone,
+		PickupPrepMinMinutes:     appConf.PickupPrepMinMinutes,
+		PickupPrepMaxMinutes:     appConf.PickupPrepMaxMinutes,
+		DeliveryETAMinMinutes:    appConf.DeliveryETAMinMinutes,
+		DeliveryETAMaxMinutes:    appConf.DeliveryETAMaxMinutes,
 		DeliveryFeeCents:         appConf.DeliveryFeeCents,
 		MinDeliverySubtotalCents: appConf.MinDeliverySubtotalCents,
 		TaxRate:                  appConf.TaxRate,
+		Env:                      appConf.Env,
 	})
 
 	// handler

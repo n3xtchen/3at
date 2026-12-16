@@ -2,6 +2,7 @@ import type { ServiceType, StoreInfoDto } from '../../types/api';
 import type { FulfillmentMode } from '../../utils/menuRules';
 import { formatCents } from '../../utils/currency';
 import { formatScheduledSlotShort, type ScheduleSlotOption } from '../../utils/schedule';
+import { getTimezoneShortLabel } from '../../utils/storeDisplay';
 
 interface StoreHeroHeaderProps {
   serviceType: ServiceType;
@@ -59,10 +60,11 @@ export default function StoreHeroHeader({
   onChangeFulfillment,
   onChangeScheduledAt,
 }: StoreHeroHeaderProps) {
-  const storeName = storeInfo?.name || '3AT Bistro';
-  const storeAddress = storeInfo?.address || '123 Main St, New York, NY 10001';
-  const storePhone = storeInfo?.phone || '(212) 555-0199';
-  const telHref = `tel:${storePhone.replace(/\D/g, '')}`;
+  const storeName = storeInfo?.name?.trim() || 'Online Ordering';
+  const storeAddress = storeInfo?.address?.trim() || '';
+  const storePhone = storeInfo?.phone?.trim() || '';
+  const telHref = storePhone ? `tel:${storePhone.replace(/\D/g, '')}` : '';
+  const tzShort = getTimezoneShortLabel(storeInfo?.timezone, now);
   const isOpen = storeInfo ? storeInfo.is_open : true;
 
   const pickupRange = storeInfo?.pickup_prep_minutes || { min: 15, max: 20 };
@@ -115,17 +117,21 @@ export default function StoreHeroHeader({
             <h1 className="text-xl font-extrabold tracking-tight text-[var(--text-primary)]">
               {storeName}
             </h1>
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--text-secondary)]">
-              <span>{storeAddress}</span>
-              <span aria-hidden="true">·</span>
-              <a
-                href={telHref}
-                className="inline-flex items-center gap-1 font-semibold text-[var(--brand-primary)] hover:underline"
-              >
-                <i className="fa-solid fa-phone text-[10px]" />
-                {storePhone}
-              </a>
-            </div>
+            {(storeAddress || storePhone) && (
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--text-secondary)]">
+                {storeAddress && <span>{storeAddress}</span>}
+                {storeAddress && storePhone && <span aria-hidden="true">·</span>}
+                {storePhone && (
+                  <a
+                    href={telHref}
+                    className="inline-flex items-center gap-1 font-semibold text-[var(--brand-primary)] hover:underline"
+                  >
+                    <i className="fa-solid fa-phone text-[10px]" />
+                    {storePhone}
+                  </a>
+                )}
+              </div>
+            )}
             {serviceType === 'delivery' && (
               <div className="mt-1 text-[11.5px] font-semibold text-[var(--text-muted)]">
                 Delivery fee {formatCents(deliveryFeeCents)} · {formatCents(minDeliveryCents)} minimum · Est. {etaLabel}
@@ -215,7 +221,7 @@ export default function StoreHeroHeader({
               htmlFor="hero-schedule-slot"
               className="text-xs font-semibold text-[var(--text-secondary)]"
             >
-              Scheduled {serviceType === 'delivery' ? 'Delivery' : 'Pickup'} Time (ET)
+              Scheduled {serviceType === 'delivery' ? 'Delivery' : 'Pickup'} Time{tzShort ? ` (${tzShort})` : ''}
             </label>
             <select
               id="hero-schedule-slot"
