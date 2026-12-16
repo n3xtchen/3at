@@ -44,6 +44,9 @@ type CartItemRes struct {
 	UnitPriceCents      int64             `json:"unit_price_cents"`
 	Quantity            int               `json:"quantity"`
 	SubtotalCents       int64             `json:"subtotal_cents"`
+	ScheduleKey         *string           `json:"schedule_key,omitempty"`
+	IsOrderable         bool              `json:"is_orderable"`
+	UnavailableReason   string            `json:"unavailable_reason,omitempty"`
 }
 
 type CartRes struct {
@@ -117,6 +120,9 @@ func ToCartItemRes(item *e.CartItem) CartItemRes {
 		UnitPriceCents:      unitPrice,
 		Quantity:            item.Quantity,
 		SubtotalCents:       subtotal,
+		ScheduleKey:         item.Variant.ScheduleKey,
+		IsOrderable:         item.IsOrderable,
+		UnavailableReason:   item.UnavailableReason,
 	}
 }
 

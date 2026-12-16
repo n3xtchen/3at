@@ -9,4 +9,6 @@ type CartItem struct {
 	SelectedModifiers   []CartModifierSelection
 	SpecialInstructions string
 	Quantity            int
+	IsOrderable         bool
+	UnavailableReason   string
 }

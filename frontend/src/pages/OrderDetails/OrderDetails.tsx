@@ -128,7 +128,14 @@ export default function OrderDetails() {
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-5">
           <div>
-            <h2 className="text-2xl font-bold text-slate-900">Order Details</h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-2xl font-bold text-slate-900">Order Details</h2>
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold uppercase text-slate-700">
+                {order.service_type === 'delivery' || order.is_delivery || order.delivery_fee_cents > 0
+                  ? 'Delivery'
+                  : 'Pickup'}
+              </span>
+            </div>
             <p className="mt-1 text-sm font-semibold text-emerald-600">
               Total Order Price : {formatCents(order.total_cents)}
             </p>
@@ -142,7 +149,7 @@ export default function OrderDetails() {
                 disabled={isRefreshing}
                 onClick={() => loadOrder(true)}
               >
-                {isRefreshing ? '刷新中...' : '刷新订单状态'}
+                {isRefreshing ? 'Refreshing...' : 'Refresh Order Status'}
               </button>
             )}
           </div>
@@ -150,7 +157,7 @@ export default function OrderDetails() {
 
         {order.status === 1 && (
           <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
-            订单当前为未支付状态；如果您刚完成在线支付，请稍候点击“刷新订单状态”同步最新结果。
+            This order is currently unpaid. If you just completed online payment, please wait a moment and click &ldquo;Refresh Order Status&rdquo; to sync the latest status.
           </div>
         )}
 

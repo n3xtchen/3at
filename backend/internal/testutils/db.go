@@ -1,11 +1,15 @@
 package testutils
 
 import (
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"syscall"
 
+	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 
 	conf "github.com/n3xtchen/gin-3at/internal/config"
@@ -13,6 +17,45 @@ import (
 	"github.com/n3xtchen/gin-3at/internal/pkg"
 	s "github.com/n3xtchen/gin-3at/internal/seed"
 )
+
+const defaultTestDBName = "test_unit"
+
+var safeDBNamePattern = regexp.MustCompile(`^[a-zA-Z0-9_]+$`)
+
+func resolveTestDBName(dbConf *conf.MySQLConfig) string {
+	testDB := strings.TrimSpace(os.Getenv("MYSQL_TEST_DB"))
+	if testDB == "" && dbConf != nil {
+		testDB = strings.TrimSpace(dbConf.TestDatabase)
+	}
+	if testDB == "" {
+		testDB = defaultTestDBName
+	}
+
+	runtimeDB := strings.TrimSpace(os.Getenv("MYSQL_DB"))
+	if runtimeDB == "" {
+		runtimeDB = "test"
+	}
+	if testDB == runtimeDB {
+		log.Fatalf("Refusing to run destructive test DB reset against runtime MYSQL_DB (%q); set MYSQL_TEST_DB to a dedicated database (e.g. %q)", runtimeDB, defaultTestDBName)
+	}
+	if !safeDBNamePattern.MatchString(testDB) {
+		log.Fatalf("Invalid MYSQL_TEST_DB name %q: must match %s", testDB, safeDBNamePattern.String())
+	}
+	return testDB
+}
+
+func ensureTestDatabaseExists(dbConf *conf.MySQLConfig, dbName string) error {
+	dsn := fmt.Sprintf("%s:%s@tcp(%s:%d)/?parseTime=true&charset=utf8mb4",
+		dbConf.User, dbConf.Password, dbConf.Host, dbConf.Port)
+	adminDB, err := gorm.Open(mysql.Open(dsn), &gorm.Config{})
+	if err != nil {
+		return err
+	}
+	if sqlDB, err := adminDB.DB(); err == nil {
+		defer sqlDB.Close()
+	}
+	return adminDB.Exec(fmt.Sprintf("CREATE DATABASE IF NOT EXISTS `%s` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci", dbName)).Error
+}
 
 var testDBLockFile *os.File
 
@@ -56,6 +99,7 @@ func InitTestConfig() *conf.Config {
 	if testConf.Secret == "" {
 		testConf.Secret = "test-session-secret-1234567890"
 	}
+	testConf.MySQL.Database = resolveTestDBName(&testConf.MySQL)
 	log.Println("Config setup completed successfully.")
 	return testConf
 }
@@ -63,7 +107,13 @@ func InitTestConfig() *conf.Config {
 func InitTestDB(dbConf *conf.MySQLConfig) *gorm.DB {
 	acquireTestDBLock()
 
-	db := pkg.InitMySQL(dbConf.User, dbConf.Password, dbConf.Host, dbConf.Port, dbConf.Database)
+	testDBName := resolveTestDBName(dbConf)
+	if err := ensureTestDatabaseExists(dbConf, testDBName); err != nil {
+		releaseTestDBLock()
+		log.Fatalf("Failed to ensure test database %q exists: %v", testDBName, err)
+	}
+
+	db := pkg.InitMySQL(dbConf.User, dbConf.Password, dbConf.Host, dbConf.Port, testDBName)
 
 	if err := dropAllTables(db); err != nil {
 		releaseTestDBLock()

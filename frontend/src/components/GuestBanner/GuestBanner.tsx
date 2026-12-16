@@ -16,14 +16,14 @@ export default function GuestBanner({ userData }: { userData: SessionUser | null
           <i className="fa-solid fa-user-clock text-xs" />
         </span>
         <span>
-          您当前正以<strong>访客身份</strong>购物，绑定或升级为正式账号后可永久保留当前购物车与订单记录。
+          You are currently browsing as a <strong>Guest</strong>. Create or link an account to save your cart and order history.
         </span>
       </div>
       <Link
         to="/upgrade"
         className="rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
       >
-        升级 / 绑定账号
+        Save / Link Account
       </Link>
     </div>
   );

@@ -110,6 +110,10 @@ func (dao *CartDao) Delete(itemID, userID int) error {
 	return nil
 }
 
+func (dao *CartDao) ClearByUserID(userID int) error {
+	return dao.db.Where("user_id = ?", userID).Delete(&m.CartItem{}).Error
+}
+
 func (dao *CartDao) hydrateCartItems(items []m.CartItem) ([]*e.CartItem, error) {
 	variantIDs := make([]uint, 0, len(items))
 	for _, item := range items {

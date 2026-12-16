@@ -43,10 +43,10 @@ export default function UpgradeAccount({ userData, saveUserData, changeHref }: U
       try {
         const { data } = await authApi.upgradeGuest(values);
         saveUserData(data.user);
-        toast.success('已成功升级为正式账号');
+        toast.success('Account upgraded successfully');
         navigate('/allorders');
       } catch (error: any) {
-        setErrorMsg(error.response?.data?.error || '升级账号失败');
+        setErrorMsg(error.response?.data?.error || 'Failed to upgrade account');
       } finally {
         setIsLoading(false);
       }
@@ -68,10 +68,10 @@ export default function UpgradeAccount({ userData, saveUserData, changeHref }: U
       try {
         const { data } = await authApi.login(values);
         saveUserData(data.user);
-        toast.success('已登录并合并访客订单与购物车');
+        toast.success('Signed in and linked guest cart & orders');
         navigate('/allorders');
       } catch (error: any) {
-        setErrorMsg(error.response?.data?.error || '绑定账号失败');
+        setErrorMsg(error.response?.data?.error || 'Failed to link account');
       } finally {
         setIsLoading(false);
       }
@@ -82,13 +82,13 @@ export default function UpgradeAccount({ userData, saveUserData, changeHref }: U
     return (
       <div className="mx-auto my-12 max-w-md rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center text-emerald-950">
         <p className="mb-4 text-sm">
-          当前账号 <strong>{userData.username}</strong> 已是正式账号。
+          Your account <strong>{userData.username}</strong> is already a registered account.
         </p>
         <Link
           to="/allorders"
           className="inline-block rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
         >
-          查看我的订单
+          View My Orders
         </Link>
       </div>
     );
@@ -99,9 +99,9 @@ export default function UpgradeAccount({ userData, saveUserData, changeHref }: U
 
   return (
     <div className="mx-auto my-8 max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
-      <h2 className="text-2xl font-bold text-slate-900">访客账号升级 / 绑定</h2>
+      <h2 className="text-2xl font-bold text-slate-900">Save or Link Guest Account</h2>
       <p className="mt-2 text-sm text-slate-500">
-        升级为新账号或登录已有账号后，您当前的购物车商品和历史访客订单将自动保留并归属到该正式账号下。
+        Create a new account or sign in to an existing account to keep your current cart items and guest order history.
       </p>
 
       <div className="my-5 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1" role="group" aria-label="Account binding mode">
@@ -115,7 +115,7 @@ export default function UpgradeAccount({ userData, saveUserData, changeHref }: U
             setErrorMsg('');
           }}
         >
-          升级为新账号
+          Create New Account
         </button>
         <button
           type="button"
@@ -127,7 +127,7 @@ export default function UpgradeAccount({ userData, saveUserData, changeHref }: U
             setErrorMsg('');
           }}
         >
-          绑定已有账号
+          Link Existing Account
         </button>
       </div>
 
@@ -141,7 +141,7 @@ export default function UpgradeAccount({ userData, saveUserData, changeHref }: U
         <form onSubmit={upgradeFormik.handleSubmit} onBlur={upgradeFormik.handleBlur} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-slate-700" htmlFor="upgrade_username">
-              用户名 :
+              Username
             </label>
             <input
               type="text"
@@ -160,7 +160,7 @@ export default function UpgradeAccount({ userData, saveUserData, changeHref }: U
 
           <div>
             <label className="block text-sm font-medium text-slate-700" htmlFor="upgrade_email">
-              邮箱 :
+              Email
             </label>
             <input
               type="email"
@@ -179,7 +179,7 @@ export default function UpgradeAccount({ userData, saveUserData, changeHref }: U
 
           <div>
             <label className="block text-sm font-medium text-slate-700" htmlFor="upgrade_password">
-              密码 :
+              Password
             </label>
             <input
               type="password"
@@ -201,14 +201,14 @@ export default function UpgradeAccount({ userData, saveUserData, changeHref }: U
             disabled={isLoading || !(upgradeFormik.isValid && upgradeFormik.dirty)}
             className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {isLoading ? <i className="fas fa-spinner fa-spin" /> : '确认升级账号'}
+            {isLoading ? <i className="fas fa-spinner fa-spin" /> : 'Confirm Account Upgrade'}
           </button>
         </form>
       ) : (
         <form onSubmit={bindFormik.handleSubmit} onBlur={bindFormik.handleBlur} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-slate-700" htmlFor="bind_username">
-              已有用户名 :
+              Existing Username
             </label>
             <input
               type="text"
@@ -227,7 +227,7 @@ export default function UpgradeAccount({ userData, saveUserData, changeHref }: U
 
           <div>
             <label className="block text-sm font-medium text-slate-700" htmlFor="bind_password">
-              密码 :
+              Password
             </label>
             <input
               type="password"
@@ -249,7 +249,7 @@ export default function UpgradeAccount({ userData, saveUserData, changeHref }: U
             disabled={isLoading || !(bindFormik.isValid && bindFormik.dirty)}
             className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {isLoading ? <i className="fas fa-spinner fa-spin" /> : '登录并绑定访客数据'}
+            {isLoading ? <i className="fas fa-spinner fa-spin" /> : 'Sign In & Link Guest Data'}
           </button>
         </form>
       )}

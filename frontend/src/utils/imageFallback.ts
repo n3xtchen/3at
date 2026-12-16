@@ -25,6 +25,37 @@ export function normalizeGoogleDriveUrl(url: string): string {
 }
 
 /**
+ * 仅解析真实商品实拍图地址；无图或无效占位地址返回 null（绝不回退到 placeholder.svg）。
+ * 用于驱动“0 图自动隐藏 Featured”与“无图弹窗省略大图容器”的图文分离策略。
+ */
+export function resolveRealImageSrc(
+  src?: string | null,
+  imageBaseUrl: string = (import.meta.env.VITE_IMAGE_BASE_URL as string | undefined) || ''
+): string | null {
+  const trimmed = src?.trim();
+  if (!trimmed) {
+    return null;
+  }
+  if (trimmed === DEFAULT_IMAGE_FALLBACK || trimmed.endsWith('/placeholder.svg')) {
+    return null;
+  }
+  if (DEMO_IMAGE_MAP[trimmed]) {
+    return DEMO_IMAGE_MAP[trimmed];
+  }
+  if (/^https?:\/\/example\.com\//i.test(trimmed)) {
+    return null;
+  }
+  if (/^https?:\/\//i.test(trimmed)) {
+    return normalizeGoogleDriveUrl(trimmed);
+  }
+  const normalizedBase = imageBaseUrl.trim().replace(/\/+$/, '');
+  if (normalizedBase && trimmed.startsWith('/') && !trimmed.startsWith('/images/demo/')) {
+    return `${normalizedBase}${trimmed}`;
+  }
+  return trimmed;
+}
+
+/**
  * 解析商品/分类图片地址：
  * 1. 空地址或无效 example.com 地址回退为占位图；
  * 2. Google Drive 分享链接自动转换为可嵌入直链；
@@ -35,22 +66,5 @@ export function resolveDemoImageSrc(
   fallback: string = DEFAULT_IMAGE_FALLBACK,
   imageBaseUrl: string = (import.meta.env.VITE_IMAGE_BASE_URL as string | undefined) || ''
 ): string {
-  const trimmed = src?.trim();
-  if (!trimmed) {
-    return fallback;
-  }
-  if (DEMO_IMAGE_MAP[trimmed]) {
-    return DEMO_IMAGE_MAP[trimmed];
-  }
-  if (/^https?:\/\/example\.com\//i.test(trimmed)) {
-    return fallback;
-  }
-  if (/^https?:\/\//i.test(trimmed)) {
-    return normalizeGoogleDriveUrl(trimmed);
-  }
-  const normalizedBase = imageBaseUrl.trim().replace(/\/+$/, '');
-  if (normalizedBase && trimmed.startsWith('/') && !trimmed.startsWith('/images/demo/')) {
-    return `${normalizedBase}${trimmed}`;
-  }
-  return trimmed;
+  return resolveRealImageSrc(src, imageBaseUrl) || fallback;
 }

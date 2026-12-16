@@ -15,6 +15,9 @@ type Product struct {
 	Description  string           `gorm:"type:varchar(500);not null;default:''"`
 	Translations TranslationsMap  `gorm:"type:json"`
 	ImageURL     string           `gorm:"type:varchar(255);not null;default:''"`
+	IsFeatured   bool             `gorm:"not null;default:false"`
+	Badge        string           `gorm:"type:varchar(40);not null;default:''"`
+	IsUpsell     bool             `gorm:"not null;default:false"`
 	IsSpicy      bool             `gorm:"not null;default:false"`
 	IsAvailable  bool             `gorm:"not null;default:true;index:idx_products_category_sort,priority:2"`
 	SortOrder    int              `gorm:"not null;default:0;index:idx_products_category_sort,priority:3"`
@@ -37,6 +40,9 @@ func (m Product) ToEntity() e.Product {
 		Description:  m.Description,
 		Translations: toEntityTranslations(m.Translations),
 		ImageURL:     m.ImageURL,
+		IsFeatured:   m.IsFeatured,
+		Badge:        m.Badge,
+		IsUpsell:     m.IsUpsell,
 		IsSpicy:      m.IsSpicy,
 		IsAvailable:  m.IsAvailable,
 		SortOrder:    m.SortOrder,
@@ -53,6 +59,9 @@ func FromEntityProduct(entity *e.Product) *Product {
 		Description:  entity.Description,
 		Translations: fromEntityTranslations(entity.Translations),
 		ImageURL:     entity.ImageURL,
+		IsFeatured:   entity.IsFeatured,
+		Badge:        entity.Badge,
+		IsUpsell:     entity.IsUpsell,
 		IsSpicy:      entity.IsSpicy,
 		IsAvailable:  entity.IsAvailable,
 		SortOrder:    entity.SortOrder,

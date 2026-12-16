@@ -9,4 +9,5 @@ type CartRepository interface {
 	Upsert(item *e.CartItem) error
 	UpdateQuantity(itemID, userID, quantity int) error
 	Delete(itemID, userID int) error
+	ClearByUserID(userID int) error
 }

@@ -53,7 +53,7 @@ func TestPaymentHandler(t *testing.T) {
 		MockJsonPost(ctx, map[string]interface{}{
 			"address": map[string]string{
 				"name":    "John",
-				"phone":   "13800138000",
+				"phone":   "973-555-0188",
 				"address": "123 St",
 			},
 			"order_items": []map[string]interface{}{

@@ -34,7 +34,8 @@ backend-db:
 	cd backend && go run ./cmd/db
 
 backend-test:
-	cd backend && go test ./...
+	# Uses MYSQL_TEST_DB (defaults to test_unit) to keep the runtime MYSQL_DB isolated
+	cd backend && MYSQL_TEST_DB=$${MYSQL_TEST_DB:-test_unit} go test ./...
 
 backend-build:
 	cd backend && go build ./...

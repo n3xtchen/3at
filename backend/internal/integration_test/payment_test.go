@@ -37,7 +37,7 @@ func TestPaymentFlow_CreateIntentWebhookAndCancel(t *testing.T) {
 	payload, _ := json.Marshal(map[string]any{
 		"address": map[string]string{
 			"name":    "Pay User",
-			"phone":   "13800138000",
+			"phone":   "973-555-0188",
 			"address": "123 Stripe St",
 		},
 		"order_items": []map[string]any{

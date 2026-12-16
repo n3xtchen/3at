@@ -141,6 +141,25 @@ func TestCartIntegration(t *testing.T) {
 			t.Fatalf("expected cart delete to return 200, got %d: %s", deleted.Code, deleted.Body.String())
 		}
 	}
+
+	// 测试 POST /api/v1/carts/clear 清空购物车
+	readded := performJSONRequest(http.MethodPost, "/api/v1/carts/create", map[string]any{
+		"variant_id": 1,
+		"quantity":   2,
+	}, loginCookie)
+	if readded.Code != http.StatusCreated {
+		t.Fatalf("expected cart add before clear to return 201, got %d: %s", readded.Code, readded.Body.String())
+	}
+	cleared := performJSONRequest(http.MethodPost, "/api/v1/carts/clear", nil, loginCookie)
+	if cleared.Code != http.StatusOK {
+		t.Fatalf("expected cart clear to return 200, got %d: %s", cleared.Code, cleared.Body.String())
+	}
+	afterClear := performJSONRequest(http.MethodGet, "/api/v1/carts/list", nil, loginCookie)
+	var emptyCart dto.CartRes
+	_ = json.Unmarshal(afterClear.Body.Bytes(), &emptyCart)
+	if len(emptyCart.Items) != 0 || emptyCart.TotalQuantity != 0 {
+		t.Fatalf("expected empty cart after clear, got %+v", emptyCart)
+	}
 }
 
 func TestFavoriteIntegration(t *testing.T) {

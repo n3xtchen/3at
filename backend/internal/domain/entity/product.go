@@ -9,6 +9,9 @@ type Product struct {
 	Description  string
 	Translations TranslationsMap
 	ImageURL     string
+	IsFeatured   bool
+	Badge        string
+	IsUpsell     bool
 	IsSpicy      bool
 	IsAvailable  bool
 	SortOrder    int

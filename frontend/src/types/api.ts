@@ -1,3 +1,37 @@
+export type ServiceType = 'pickup' | 'delivery';
+
+export interface StoreHourRuleDto {
+  days: number[];
+  start: string;
+  end: string;
+  label: string;
+}
+
+export interface LunchWindowDto {
+  days: number[];
+  start: string;
+  end: string;
+  timezone: string;
+  is_active_now: boolean;
+  label: string;
+}
+
+export interface StoreInfoDto {
+  name: string;
+  address: string;
+  phone: string;
+  timezone: string;
+  is_open: boolean;
+  server_time: string;
+  hours: StoreHourRuleDto[];
+  lunch_window: LunchWindowDto;
+  pickup_prep_minutes: { min: number; max: number };
+  delivery_eta_minutes: { min: number; max: number };
+  delivery_fee_cents: number;
+  min_delivery_subtotal_cents: number;
+  tax_rate: number;
+}
+
 export interface SessionUser {
   id: number;
   username: string;
@@ -86,6 +120,9 @@ export interface ProductDto {
   product_desc?: string;
   translations?: TranslationsMap;
   product_image: string;
+  is_featured?: boolean;
+  badge?: string;
+  is_upsell?: boolean;
   is_spicy: boolean;
   is_available: boolean;
   sort_order: number;
@@ -101,6 +138,7 @@ export interface CategoryDto {
   name: string;
   description?: string;
   translations?: TranslationsMap;
+  section_group?: string;
   sort_order: number;
   is_active: boolean;
 }
@@ -143,6 +181,9 @@ export interface CartItemDto {
   unit_price_cents: number;
   quantity: number;
   subtotal_cents: number;
+  schedule_key?: string | null;
+  is_orderable?: boolean;
+  unavailable_reason?: string;
 }
 
 export interface CartDto {
@@ -170,8 +211,35 @@ export interface CreateOrderRequest {
   };
   order_items: CreateOrderItemRequest[];
   tip_cents?: number;
+  service_type?: ServiceType;
   is_delivery?: boolean;
+  fulfillment_mode?: 'asap' | 'schedule';
+  scheduled_at?: string;
   remark?: string;
+}
+
+export interface OrderQuoteRequest {
+  order_items: CreateOrderItemRequest[];
+  tip_cents?: number;
+  service_type?: ServiceType;
+  is_delivery?: boolean;
+  fulfillment_mode?: 'asap' | 'schedule';
+  scheduled_at?: string;
+}
+
+export interface OrderQuoteResponse {
+  service_type: ServiceType;
+  is_delivery: boolean;
+  fulfillment_mode: 'asap' | 'schedule';
+  scheduled_at?: string;
+  subtotal_cents: number;
+  tax_cents: number;
+  delivery_fee_cents: number;
+  tip_cents: number;
+  total_cents: number;
+  min_delivery_subtotal_cents: number;
+  meets_delivery_minimum: boolean;
+  amount_to_delivery_minimum_cents: number;
 }
 
 export interface OrderAddressDto {
@@ -206,6 +274,9 @@ export interface OrderItemDto {
   unit_price_cents: number;
   quantity: number;
   subtotal_cents: number;
+  schedule_key?: string | null;
+  is_orderable?: boolean;
+  unavailable_reason?: string;
 }
 
 export interface OrderDto {
@@ -218,6 +289,10 @@ export interface OrderDto {
   tip_cents: number;
   total_cents: number;
   status: number;
+  service_type?: ServiceType;
+  is_delivery?: boolean;
+  fulfillment_mode?: string;
+  scheduled_at?: string;
   remark?: string;
   address?: OrderAddressDto;
   items: OrderItemDto[];

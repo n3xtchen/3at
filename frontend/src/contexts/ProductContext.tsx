@@ -1,7 +1,7 @@
-import { createContext, ReactNode, useState } from "react";
+import { createContext, ReactNode, useMemo, useState } from "react";
 import { productsApi } from "../api/products";
 import type { ProductDto, ProductVariantDto, TranslationsMap } from "../types/api";
-import { DEFAULT_IMAGE_FALLBACK, resolveDemoImageSrc } from "../utils/imageFallback";
+import { DEFAULT_IMAGE_FALLBACK, resolveDemoImageSrc, resolveRealImageSrc } from "../utils/imageFallback";
 
 export const productContext = createContext<any>({});
 
@@ -13,6 +13,8 @@ export interface Category {
   img_path?: string;
   description?: string;
   translations?: TranslationsMap;
+  section_group?: string;
+  sort_order?: number;
 }
 
 export interface Product {
@@ -24,8 +26,13 @@ export interface Product {
   title: string;
   default_price_cents: number;
   img_path: string;
+  raw_image_url: string | null;
+  is_featured: boolean;
+  badge?: string;
+  is_upsell?: boolean;
   is_spicy: boolean;
   is_available: boolean;
+  sort_order: number;
   ratingsAverage: number;
   description?: string;
   translations?: TranslationsMap;
@@ -48,8 +55,13 @@ export function ProductContextProvider({ children }: { children: ReactNode }) {
     translations: p.translations,
     default_price_cents: Number(p.default_price_cents ?? 0),
     img_path: resolveDemoImageSrc(p.product_image),
+    raw_image_url: resolveRealImageSrc(p.product_image),
+    is_featured: Boolean(p.is_featured),
+    badge: p.badge?.trim() || undefined,
+    is_upsell: Boolean(p.is_upsell),
     is_spicy: Boolean(p.is_spicy),
     is_available: p.is_available !== false,
+    sort_order: Number(p.sort_order ?? 0),
     ratingsAverage: 4.8,
     category_id: p.product_category_id,
     category: {
@@ -72,6 +84,8 @@ export function ProductContextProvider({ children }: { children: ReactNode }) {
           img_path: DEFAULT_IMAGE_FALLBACK,
           description: c.description,
           translations: c.translations,
+          section_group: c.section_group?.trim() || undefined,
+          sort_order: Number(c.sort_order ?? 0),
         }));
         setCategories(mapped);
       })
@@ -109,6 +123,27 @@ export function ProductContextProvider({ children }: { children: ReactNode }) {
       .catch((err) => console.error(err));
   }
 
+  const enrichedProducts = useMemo(() => {
+    if (!categories || categories.length === 0) {
+      return products;
+    }
+    const byId = new Map(categories.map((c) => [c.id, c]));
+    return products.map((product) => {
+      const cat = byId.get(product.category_id);
+      if (!cat) {
+        return product;
+      }
+      return {
+        ...product,
+        category: {
+          ...product.category,
+          slug: cat.slug ?? product.category?.slug,
+          section_group: cat.section_group ?? product.category?.section_group,
+        },
+      };
+    });
+  }, [products, categories]);
+
   return (
     <productContext.Provider
       value={{
@@ -118,7 +153,7 @@ export function ProductContextProvider({ children }: { children: ReactNode }) {
         getCategoryProducts,
         productInfo,
         setProductInfo,
-        products,
+        products: enrichedProducts,
         setProducts,
         getProducts,
         getProductDetails,

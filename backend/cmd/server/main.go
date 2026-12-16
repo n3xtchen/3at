@@ -64,14 +64,28 @@ func main() {
 	favoriteRepository := dao.NewFavoriteDao(db)
 
 	// service
+	pricing := service.OrderPricingConfig{
+		TaxRate:                 appConf.TaxRate,
+		DeliveryFeeCents:        appConf.DeliveryFeeCents,
+		MinDeliverySubtotalCent: appConf.MinDeliverySubtotalCents,
+	}
 	paymentGateway := payment.NewStripeGateway(appConf.Stripe.SecretKey, appConf.Stripe.WebhookSecret)
 	userService := service.NewUserService(userRepository)
-	orderService := service.NewOrderService(db, orderRepository)
+	orderService := service.NewOrderServiceWithPricing(db, orderRepository, pricing)
 	categoryService := service.NewCategoryService(categoryRepository)
 	productService := service.NewProductService(productRepository)
 	cartService := service.NewCartService(cartRepository, productRepository)
 	favoriteService := service.NewFavoriteService(favoriteRepository, productRepository)
-	paymentService := service.NewPaymentService(db, paymentGateway, appConf.Stripe.Currency)
+	paymentService := service.NewPaymentServiceWithPricing(db, paymentGateway, appConf.Stripe.Currency, pricing)
+	storeService := service.NewStoreService(productRepository, service.StoreConfig{
+		Name:                     appConf.StoreName,
+		Address:                  appConf.StoreAddress,
+		Phone:                    appConf.StorePhone,
+		Timezone:                 appConf.StoreTimezone,
+		DeliveryFeeCents:         appConf.DeliveryFeeCents,
+		MinDeliverySubtotalCents: appConf.MinDeliverySubtotalCents,
+		TaxRate:                  appConf.TaxRate,
+	})
 
 	// handler
 	userHandler := handler.NewUserHandler(userService)
@@ -81,13 +95,14 @@ func main() {
 	cartHandler := handler.NewCartHandler(cartService)
 	favoriteHandler := handler.NewFavoriteHandler(favoriteService)
 	paymentHandler := handler.NewPaymentHandler(paymentService)
+	storeHandler := handler.NewStoreHandler(storeService)
 
 	// session
 	store := cookie.NewStore([]byte(appConf.Secret))
 	session := shared.NewCookieSession("session", store)
 
 	// router
-	r := router.SetupRouter(session.MiddleWares(), userHandler, orderHandler, categoryHandler, productHandler, cartHandler, favoriteHandler, paymentHandler)
+	r := router.SetupRouter(session.MiddleWares(), userHandler, orderHandler, categoryHandler, productHandler, cartHandler, favoriteHandler, paymentHandler, storeHandler)
 
 	r.Run(":" + appConf.Port) // 监听并在 0.0.0.0:8080 上启动服务
 }

@@ -3,6 +3,8 @@ package handler
 import (
 	"errors"
 	"net/http"
+	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -20,7 +22,17 @@ func NewCartHandler(cartService service.CartService) *CartHandler {
 
 func (handler *CartHandler) List(c *gin.Context) {
 	userID := c.GetInt("userID")
-	items, err := handler.CartService.List(userID)
+	mode := strings.TrimSpace(c.Query("fulfillment_mode"))
+	var scheduledAt *time.Time
+	if raw := strings.TrimSpace(c.Query("scheduled_at")); raw != "" {
+		parsed, err := time.Parse(time.RFC3339, raw)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid scheduled_at format, expected RFC3339"})
+			return
+		}
+		scheduledAt = &parsed
+	}
+	items, err := handler.CartService.ListWithAvailability(userID, mode, scheduledAt)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to retrieve cart"})
 		return
@@ -75,6 +87,14 @@ func (handler *CartHandler) Delete(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "Cart item deleted"})
+}
+
+func (handler *CartHandler) Clear(c *gin.Context) {
+	if err := handler.CartService.Clear(c.GetInt("userID")); err != nil {
+		writeServiceError(c, err, "Failed to clear cart")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Cart cleared"})
 }
 
 func writeServiceError(c *gin.Context, err error, fallback string) {

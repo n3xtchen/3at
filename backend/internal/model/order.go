@@ -22,6 +22,9 @@ type Order struct {
 	TotalCents       int64       `gorm:"not null;default:0;check:chk_orders_total,total_cents >= 0"`
 	Items            []OrderItem `gorm:"foreignKey:OrderID"`
 	Status           uint        // 1 未支付  2 已支付  3 已取消
+	ServiceType      string      `gorm:"type:varchar(20);not null;default:'pickup'"`
+	FulfillmentMode  string      `gorm:"type:varchar(20);not null;default:'asap'"`
+	ScheduledAt      *time.Time
 	PaymentIntentID  *string     `gorm:"size:128;index"`
 	Remark           string      // 备注
 	PaidAt           *time.Time
@@ -39,6 +42,14 @@ func (m Order) ToEntity() e.Order {
 	if m.PaymentIntentID != nil {
 		paymentIntentID = *m.PaymentIntentID
 	}
+	serviceType := m.ServiceType
+	if serviceType == "" {
+		if m.DeliveryFeeCents > 0 {
+			serviceType = "delivery"
+		} else {
+			serviceType = "pickup"
+		}
+	}
 	return e.Order{
 		ID:               int(m.ID),
 		OrderNumber:      m.OrderNum,
@@ -51,7 +62,11 @@ func (m Order) ToEntity() e.Order {
 		DeliveryFeeCents: m.DeliveryFeeCents,
 		TipCents:         m.TipCents,
 		TotalCents:       m.TotalCents,
+		ServiceType:      serviceType,
+		IsDelivery:       serviceType == "delivery",
 		Status:           e.OrderStatus(m.Status),
+		FulfillmentMode:  m.FulfillmentMode,
+		ScheduledAt:      m.ScheduledAt,
 		PaymentIntentID:  paymentIntentID,
 		Remark:           m.Remark,
 		CreatedAt:        m.CreatedAt,
@@ -69,6 +84,14 @@ func FromEntityOrder(entity *e.Order) *Order {
 		id := entity.PaymentIntentID
 		paymentIntentID = &id
 	}
+	serviceType := entity.ServiceType
+	if serviceType == "" {
+		if entity.IsDelivery {
+			serviceType = "delivery"
+		} else {
+			serviceType = "pickup"
+		}
+	}
 	return &Order{
 		Model:            gorm.Model{ID: uint(entity.ID)},
 		OrderNum:         entity.OrderNumber,
@@ -80,6 +103,9 @@ func FromEntityOrder(entity *e.Order) *Order {
 		TipCents:         entity.TipCents,
 		TotalCents:       entity.TotalCents,
 		Status:           uint(entity.Status),
+		ServiceType:      serviceType,
+		FulfillmentMode:  entity.FulfillmentMode,
+		ScheduledAt:      entity.ScheduledAt,
 		PaymentIntentID:  paymentIntentID,
 		Remark:           entity.Remark,
 		PaidAt:           entity.PaidAt,

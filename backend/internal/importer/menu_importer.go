@@ -86,24 +86,54 @@ func ImportMenuFromXLSXWithOptions(db *gorm.DB, xlsxPath string, opts ImportOpti
 		return nil, err
 	}
 
+	// 可选读取 store_config（用于动态解析午市窗口等配置；缺失时安全降级到默认值）
+	storeConfigMap := make(map[string]string)
+	if cfgRows, cfgErr := wb.SheetRecords("store_config"); cfgErr == nil {
+		for _, r := range cfgRows {
+			k := strings.TrimSpace(r["key"])
+			if k != "" {
+				storeConfigMap[k] = strings.TrimSpace(r["value"])
+			}
+		}
+	}
+
 	stats := &ImportStats{}
 
 	err = db.Transaction(func(tx *gorm.DB) error {
-		// 1. 幂等写入 store_schedules（lunch_window: 周一至五 11:00-15:00 America/New_York）
+		timezone := strings.TrimSpace(storeConfigMap["timezone"])
+		if timezone == "" {
+			timezone = "America/New_York"
+		}
+		closedDays := parseClosedDays(storeConfigMap)
+
+		// 1a. 幂等写入 store_schedules（store_hours：从 store_config.hours_mon..hours_sun 与 closed_days 解析）
+		storeHoursRules := parseStoreHoursRules(storeConfigMap, closedDays)
+		storeHoursSchedule := m.StoreSchedule{
+			ScheduleKey: "store_hours",
+			Timezone:    timezone,
+			Rules:       storeHoursRules,
+		}
+		if err := tx.Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "schedule_key"}},
+			DoUpdates: clause.AssignmentColumns([]string{"timezone", "rules", "updated_at"}),
+		}).Create(&storeHoursSchedule).Error; err != nil {
+			return fmt.Errorf("upsert store_schedule store_hours: %w", err)
+		}
+
+		// 1b. 幂等写入 store_schedules（lunch_window：优先从 store_config.lunch_window 解析并排除公休日）
+		lunchRule := parseLunchWindowRuleWithClosedDays(storeConfigMap["lunch_window"], closedDays)
 		lunchSchedule := m.StoreSchedule{
 			ScheduleKey: "lunch_window",
-			Timezone:    "America/New_York",
-			Rules: []m.ScheduleRule{
-				{Days: []int{1, 2, 3, 4, 5}, Start: "11:00", End: "15:00"},
-			},
+			Timezone:    timezone,
+			Rules:       []m.ScheduleRule{lunchRule},
 		}
 		if err := tx.Clauses(clause.OnConflict{
 			Columns:   []clause.Column{{Name: "schedule_key"}},
 			DoUpdates: clause.AssignmentColumns([]string{"timezone", "rules", "updated_at"}),
 		}).Create(&lunchSchedule).Error; err != nil {
-			return fmt.Errorf("upsert store_schedule: %w", err)
+			return fmt.Errorf("upsert store_schedule lunch_window: %w", err)
 		}
-		stats.StoreSchedules = 1
+		stats.StoreSchedules = 2
 
 		// 2. 幂等导入 categories（按 slug）
 		categoryIDBySlug := make(map[string]uint, len(catRows))
@@ -116,17 +146,22 @@ func ImportMenuFromXLSXWithOptions(db *gorm.DB, xlsxPath string, opts ImportOpti
 			if zh := r["category_zh"]; zh != "" {
 				trans = m.TranslationsMap{"zh": {Name: zh}}
 			}
+			sectionGroup := strings.TrimSpace(r["section_group"])
+			if sectionGroup == "" {
+				sectionGroup = strings.TrimSpace(r["group"])
+			}
 			cat := m.Category{
 				Slug:         slug,
 				Name:         r["category_en"],
 				Description:  r["subtitle_en"],
 				Translations: trans,
+				SectionGroup: sectionGroup,
 				SortOrder:    parseInt(r["sort_order"], 0),
 				IsActive:     parseBool(r["is_active"], true),
 			}
 			if err := tx.Clauses(clause.OnConflict{
 				Columns:   []clause.Column{{Name: "slug"}},
-				DoUpdates: clause.AssignmentColumns([]string{"name", "description", "translations", "sort_order", "is_active", "updated_at"}),
+				DoUpdates: clause.AssignmentColumns([]string{"name", "description", "translations", "section_group", "sort_order", "is_active", "updated_at"}),
 			}).Create(&cat).Error; err != nil {
 				return fmt.Errorf("upsert category %s: %w", slug, err)
 			}
@@ -235,6 +270,9 @@ func ImportMenuFromXLSXWithOptions(db *gorm.DB, xlsxPath string, opts ImportOpti
 				Description:  r["description"],
 				Translations: trans,
 				ImageURL:     imageURL,
+				IsFeatured:   parseBool(r["is_featured"], false),
+				Badge:        strings.TrimSpace(r["badge"]),
+				IsUpsell:     parseBool(r["is_upsell"], false),
 				IsSpicy:      parseBool(r["is_spicy"], false),
 				IsAvailable:  parseBool(r["is_active"], true),
 				SortOrder:    parseInt(r["sort_order"], 0),
@@ -243,7 +281,7 @@ func ImportMenuFromXLSXWithOptions(db *gorm.DB, xlsxPath string, opts ImportOpti
 				Columns: []clause.Column{{Name: "item_code"}},
 				DoUpdates: clause.AssignmentColumns([]string{
 					"category_id", "name", "description", "translations",
-					"image_url", "is_spicy", "is_available", "sort_order", "updated_at",
+					"image_url", "is_featured", "badge", "is_upsell", "is_spicy", "is_available", "sort_order", "updated_at",
 				}),
 			}).Create(&prod).Error; err != nil {
 				return fmt.Errorf("upsert product %s: %w", itemCode, err)
@@ -261,6 +299,8 @@ func ImportMenuFromXLSXWithOptions(db *gorm.DB, xlsxPath string, opts ImportOpti
 		}
 
 		// 6. 幂等导入 product_variants（按 sku_code）并展开绑定 variant_modifier_groups
+		// 预先基于 Excel is_default 列（或通用全天优先规则）确定每个商品的默认规格，不硬编码具体菜号/分类名
+		defaultVariantByItem := resolveDefaultVariantsByItem(variantRows)
 		for _, r := range variantRows {
 			skuCode := r["variant_id"]
 			itemCode := r["item_code"]
@@ -274,7 +314,7 @@ func ImportMenuFromXLSXWithOptions(db *gorm.DB, xlsxPath string, opts ImportOpti
 
 			sortOrder := parseInt(r["sort_order"], 1)
 			variantName := r["variant_name"]
-			isDefault := resolveIsDefault(meta.CategorySlug, itemCode, skuCode, variantName, sortOrder)
+			isDefault := defaultVariantByItem[itemCode] == skuCode
 
 			scheduleKey, err := mapAvailableWindow(r["available_window"])
 			if err != nil {
@@ -378,13 +418,252 @@ func AuditImportedCatalog(db *gorm.DB) error {
 	return nil
 }
 
-// resolveIsDefault 按第 7 节规则判定默认规格：
-// Combination Platters (L1-L20) 以全天可售的 Dinner Platter 为默认规格；其余取 sort_order == 1。
-func resolveIsDefault(categorySlug, itemCode, skuCode, variantName string, sortOrder int) bool {
-	if categorySlug == "combination_platters" || strings.HasPrefix(itemCode, "L") {
-		return strings.EqualFold(variantName, "Dinner Platter") || strings.HasSuffix(skuCode, "_dinner")
+// resolveDefaultVariantsByItem 为每个商品选出唯一默认规格 SKU：
+// 1. 若 Excel item_variants 表中对该商品显式配置了 is_default=1/true，优先采用显式配置；
+// 2. 若未配置 is_default 列（向后兼容旧表），按通用规则优先选全天可售（available_window 为空或 ALL）且 sort_order 最小的规格；
+// 3. 若所有规格均有时段限制，则回退到 sort_order 最小的规格。
+func resolveDefaultVariantsByItem(variantRows []map[string]string) map[string]string {
+	type candidate struct {
+		skuCode      string
+		sortOrder    int
+		isAllDay     bool
+		explicitBool *bool
+		rowIdx       int
 	}
-	return sortOrder == 1
+	byItem := make(map[string][]candidate)
+	for idx, r := range variantRows {
+		skuCode := strings.TrimSpace(r["variant_id"])
+		itemCode := strings.TrimSpace(r["item_code"])
+		if skuCode == "" || itemCode == "" {
+			continue
+		}
+		window := strings.ToUpper(strings.TrimSpace(r["available_window"]))
+		isAllDay := window == "" || window == "ALL"
+		var explicit *bool
+		if raw := strings.TrimSpace(r["is_default"]); raw != "" {
+			val := parseBool(raw, false)
+			explicit = &val
+		}
+		byItem[itemCode] = append(byItem[itemCode], candidate{
+			skuCode:      skuCode,
+			sortOrder:    parseInt(r["sort_order"], 1),
+			isAllDay:     isAllDay,
+			explicitBool: explicit,
+			rowIdx:       idx,
+		})
+	}
+
+	result := make(map[string]string, len(byItem))
+	for itemCode, list := range byItem {
+		// 1. 优先采用 Excel 中显式 is_default=true 的规格
+		chosen := ""
+		for _, c := range list {
+			if c.explicitBool != nil && *c.explicitBool {
+				chosen = c.skuCode
+				break
+			}
+		}
+		if chosen != "" {
+			result[itemCode] = chosen
+			continue
+		}
+
+		// 2. 否则选 sort_order 最小的全天可售规格
+		var best *candidate
+		for i := range list {
+			c := &list[i]
+			if !c.isAllDay {
+				continue
+			}
+			if best == nil || c.sortOrder < best.sortOrder || (c.sortOrder == best.sortOrder && c.rowIdx < best.rowIdx) {
+				best = c
+			}
+		}
+		// 3. 若全部有时段限制，回退到 sort_order 最小的规格
+		if best == nil {
+			for i := range list {
+				c := &list[i]
+				if best == nil || c.sortOrder < best.sortOrder || (c.sortOrder == best.sortOrder && c.rowIdx < best.rowIdx) {
+					best = c
+				}
+			}
+		}
+		if best != nil {
+			result[itemCode] = best.skuCode
+		}
+	}
+	return result
+}
+
+// parseClosedDays 从 store_config.closed_days 及 hours_*="CLOSED" 中汇总公休日（ISO 1..7）。
+func parseClosedDays(storeConfig map[string]string) map[int]bool {
+	closed := make(map[int]bool)
+	if raw := strings.TrimSpace(storeConfig["closed_days"]); raw != "" {
+		for _, d := range parseWeekdayRange(raw) {
+			closed[d] = true
+		}
+	}
+	dayKeys := []struct {
+		isoDay int
+		key    string
+	}{
+		{1, "hours_mon"},
+		{2, "hours_tue"},
+		{3, "hours_wed"},
+		{4, "hours_thu"},
+		{5, "hours_fri"},
+		{6, "hours_sat"},
+		{7, "hours_sun"},
+	}
+	for _, dk := range dayKeys {
+		if strings.EqualFold(strings.TrimSpace(storeConfig[dk.key]), "CLOSED") {
+			closed[dk.isoDay] = true
+		}
+	}
+	return closed
+}
+
+// parseStoreHoursRules 解析 store_config.hours_mon..hours_sun 与 closed_days 生成营业时间规则；
+// 若未提供任何 hours_* 字段则回退到默认营业时间（周一/三-六 11:00-22:00，周日 12:00-22:00，周二公休）。
+func parseStoreHoursRules(storeConfig map[string]string, closedDays map[int]bool) []m.ScheduleRule {
+	dayKeys := []struct {
+		isoDay int
+		key    string
+	}{
+		{1, "hours_mon"},
+		{2, "hours_tue"},
+		{3, "hours_wed"},
+		{4, "hours_thu"},
+		{5, "hours_fri"},
+		{6, "hours_sat"},
+		{7, "hours_sun"},
+	}
+
+	hasAnyHoursKey := false
+	for _, dk := range dayKeys {
+		if strings.TrimSpace(storeConfig[dk.key]) != "" {
+			hasAnyHoursKey = true
+			break
+		}
+	}
+	if !hasAnyHoursKey {
+		return []m.ScheduleRule{
+			{Days: filterOutClosedDays([]int{1, 3, 4, 5, 6}, closedDays), Start: "11:00", End: "22:00"},
+			{Days: filterOutClosedDays([]int{7}, closedDays), Start: "12:00", End: "22:00"},
+		}
+	}
+
+	type timeWindow struct {
+		start string
+		end   string
+	}
+	var order []timeWindow
+	daysByWindow := make(map[timeWindow][]int)
+
+	for _, dk := range dayKeys {
+		if closedDays[dk.isoDay] {
+			continue
+		}
+		raw := strings.TrimSpace(storeConfig[dk.key])
+		if raw == "" || strings.EqualFold(raw, "CLOSED") {
+			continue
+		}
+		parts := strings.Split(raw, "-")
+		if len(parts) != 2 {
+			continue
+		}
+		start := strings.TrimSpace(parts[0])
+		end := strings.TrimSpace(parts[1])
+		if start == "" || end == "" {
+			continue
+		}
+		win := timeWindow{start: start, end: end}
+		if _, exists := daysByWindow[win]; !exists {
+			order = append(order, win)
+		}
+		daysByWindow[win] = append(daysByWindow[win], dk.isoDay)
+	}
+
+	rules := make([]m.ScheduleRule, 0, len(order))
+	for _, win := range order {
+		rules = append(rules, m.ScheduleRule{
+			Days:  daysByWindow[win],
+			Start: win.start,
+			End:   win.end,
+		})
+	}
+	return rules
+}
+
+func filterOutClosedDays(days []int, closedDays map[int]bool) []int {
+	if len(closedDays) == 0 {
+		return days
+	}
+	out := make([]int, 0, len(days))
+	for _, d := range days {
+		if !closedDays[d] {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// parseLunchWindowRuleWithClosedDays 解析午市窗口并剔除门店公休日，避免公休日显示可点午市。
+func parseLunchWindowRuleWithClosedDays(raw string, closedDays map[int]bool) m.ScheduleRule {
+	rule := parseLunchWindowRule(raw)
+	rule.Days = filterOutClosedDays(rule.Days, closedDays)
+	return rule
+}
+
+// parseLunchWindowRule 解析 store_config.lunch_window（如 "MON-FRI 11:00-15:00"），格式缺失或异常时回退默认规则。
+func parseLunchWindowRule(raw string) m.ScheduleRule {
+	fallback := m.ScheduleRule{Days: []int{1, 2, 3, 4, 5}, Start: "11:00", End: "15:00"}
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return fallback
+	}
+	fields := strings.Fields(trimmed)
+	if len(fields) < 2 {
+		return fallback
+	}
+	days := parseWeekdayRange(fields[0])
+	timeParts := strings.Split(fields[1], "-")
+	if len(days) == 0 || len(timeParts) != 2 {
+		return fallback
+	}
+	start := strings.TrimSpace(timeParts[0])
+	end := strings.TrimSpace(timeParts[1])
+	if start == "" || end == "" {
+		return fallback
+	}
+	return m.ScheduleRule{Days: days, Start: start, End: end}
+}
+
+func parseWeekdayRange(expr string) []int {
+	dayMap := map[string]int{
+		"MON": 1, "TUE": 2, "WED": 3, "THU": 4, "FRI": 5, "SAT": 6, "SUN": 7,
+	}
+	upper := strings.ToUpper(strings.TrimSpace(expr))
+	if strings.Contains(upper, "-") {
+		parts := strings.SplitN(upper, "-", 2)
+		startDay, ok1 := dayMap[strings.TrimSpace(parts[0])]
+		endDay, ok2 := dayMap[strings.TrimSpace(parts[1])]
+		if ok1 && ok2 && startDay <= endDay {
+			days := make([]int, 0, endDay-startDay+1)
+			for d := startDay; d <= endDay; d++ {
+				days = append(days, d)
+			}
+			return days
+		}
+		return nil
+	}
+	var days []int
+	for _, token := range strings.Split(upper, ",") {
+		if d, ok := dayMap[strings.TrimSpace(token)]; ok {
+			days = append(days, d)
+		}
+	}
+	return days
 }
 
 func mapAvailableWindow(window string) (*string, error) {

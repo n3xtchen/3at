@@ -12,7 +12,7 @@ var (
 	orderMock = map[string]interface{}{
 		"address": map[string]interface{}{
 			"name":    "John Doe",
-			"phone":   "12345678901",
+			"phone":   "(973) 555-0188",
 			"address": "123 Main St",
 		},
 		"order_items": []map[string]interface{}{

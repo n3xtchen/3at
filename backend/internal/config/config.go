@@ -10,13 +10,20 @@ import (
 )
 
 type Config struct {
-	Port     string `env:"APP_PORT" envDefault:"8080"`
-	Env      string `env:"APP_ENV" envDefault:"development"`
-	Secret   string `env:"APP_SECRET"`
-	SeedData bool   `env:"APP_SEED_DATA" envDefault:"false"`
-	MySQL    MySQLConfig
-	Redis    RedisConfig
-	Stripe   StripeConfig
+	Port                     string  `env:"APP_PORT" envDefault:"8080"`
+	Env                      string  `env:"APP_ENV" envDefault:"development"`
+	Secret                   string  `env:"APP_SECRET"`
+	SeedData                 bool    `env:"APP_SEED_DATA" envDefault:"false"`
+	TaxRate                  float64 `env:"TAX_RATE" envDefault:"0.06625"`
+	DeliveryFeeCents         int64   `env:"DELIVERY_FEE_CENTS" envDefault:"300"`
+	MinDeliverySubtotalCents int64   `env:"MIN_DELIVERY_SUBTOTAL_CENTS" envDefault:"1500"`
+	StoreName                string  `env:"STORE_NAME" envDefault:"3AT Kitchen"`
+	StoreAddress             string  `env:"STORE_ADDRESS" envDefault:"123 Main St, New York, NY 10001"`
+	StorePhone               string  `env:"STORE_PHONE" envDefault:"(212) 555-0199"`
+	StoreTimezone            string  `env:"STORE_TIMEZONE" envDefault:"America/New_York"`
+	MySQL                    MySQLConfig
+	Redis                    RedisConfig
+	Stripe                   StripeConfig
 }
 
 type StripeConfig struct {
@@ -26,11 +33,12 @@ type StripeConfig struct {
 }
 
 type MySQLConfig struct {
-	Host     string `env:"MYSQL_HOST" envDefault:"localhost"`
-	Port     int    `env:"MYSQL_PORT" envDefault:"3306"`
-	User     string `env:"MYSQL_USER" envDefault:"root"`
-	Password string `env:"MYSQL_PASSWORD"`
-	Database string `env:"MYSQL_DB" envDefault:"test"`
+	Host         string `env:"MYSQL_HOST" envDefault:"localhost"`
+	Port         int    `env:"MYSQL_PORT" envDefault:"3306"`
+	User         string `env:"MYSQL_USER" envDefault:"root"`
+	Password     string `env:"MYSQL_PASSWORD"`
+	Database     string `env:"MYSQL_DB" envDefault:"test"`
+	TestDatabase string `env:"MYSQL_TEST_DB" envDefault:"test_unit"`
 }
 
 type RedisConfig struct {

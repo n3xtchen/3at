@@ -1,19 +1,21 @@
 import { Link } from 'react-router-dom';
-import logo from '../../assets/img/freshcart-logo.svg';
+import { CART_COPY } from '../../copy/cart';
 
 export default function Footer() {
   return (
-    <footer className="mt-16 border-t border-slate-200 bg-white">
-      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 text-sm text-slate-500 sm:flex-row sm:px-6 lg:px-8">
+    <footer className="mt-16 border-t border-[var(--border-warm)] bg-[var(--bg-surface)]">
+      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 text-sm text-[var(--text-muted)] sm:flex-row sm:px-6 lg:px-8">
         <div className="flex items-center gap-3">
-          <img src={logo} alt="FreshCart" className="h-6 w-auto" />
-          <span>Fresh groceries delivered daily.</span>
+          <span className="grid h-7 w-7 place-items-center rounded-lg bg-[var(--brand-primary)] text-[11px] font-extrabold text-white">
+            3AT
+          </span>
+          <span className="font-semibold text-[var(--text-primary)]">3AT Kitchen</span>
+          <span>· New York, NY</span>
         </div>
-        <div className="flex items-center gap-5 font-medium text-slate-600">
-          <Link to="/" className="hover:text-emerald-600">FreshCart Home</Link>
-          <Link to="/products" className="hover:text-emerald-600">Shop All</Link>
-          <Link to="/categories" className="hover:text-emerald-600">Browse Categories</Link>
-          <Link to="/cart" className="hover:text-emerald-600">Shopping Cart</Link>
+        <div className="flex items-center gap-5 font-medium text-[var(--text-secondary)]">
+          <Link to="/" className="hover:text-[var(--brand-primary)]">Menu</Link>
+          <Link to="/allorders" className="hover:text-[var(--brand-primary)]">{CART_COPY.orders}</Link>
+          <Link to="/checkout" className="hover:text-[var(--brand-primary)]">{CART_COPY.checkout}</Link>
         </div>
       </div>
     </footer>

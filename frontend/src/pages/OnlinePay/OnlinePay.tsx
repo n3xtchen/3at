@@ -1,116 +1,25 @@
-import { FormEvent, useContext, useLayoutEffect, useState } from 'react';
+import { useContext, useLayoutEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useFormik } from 'formik';
 import * as Yup from 'yup';
 import { APIProvider } from '@vis.gl/react-google-maps';
-import { PaymentElement, useStripe, useElements, Elements } from '@stripe/react-stripe-js';
-import type { Stripe, StripePaymentElementOptions } from '@stripe/stripe-js';
+import { Elements } from '@stripe/react-stripe-js';
+import type { Stripe } from '@stripe/stripe-js';
 import { loadStripe } from '@stripe/stripe-js';
 import toast from 'react-hot-toast';
 
 import { cartContext, CartItem } from '../../contexts/CartContext';
 import { paymentsApi } from '../../api/payments';
 import AddressForm from '../../components/Address/AddressForm';
+import OnlinePayForm from '../../components/Payment/OnlinePayForm';
 import { formatCents } from '../../utils/currency';
+
+export { OnlinePayForm };
 
 const STRIPE_API_KEY = import.meta.env.VITE_STRIPE_PUB_KEY as string | undefined;
 const stripePromise: Promise<Stripe | null> | null = STRIPE_API_KEY
   ? loadStripe(STRIPE_API_KEY)
   : null;
-
-export function OnlinePayForm({
-  orderId,
-  onCancel,
-  isCanceling,
-}: {
-  orderId: number;
-  onCancel?: () => void;
-  isCanceling?: boolean;
-}) {
-  const [isLoading, setIsLoading] = useState(false);
-
-  const stripe = useStripe();
-  const elements = useElements();
-
-  const paymentElementOptions: StripePaymentElementOptions = {
-    layout: 'accordion',
-  };
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!stripe || !elements) {
-      return;
-    }
-
-    setIsLoading(true);
-
-    const { error } = await stripe.confirmPayment({
-      elements,
-      confirmParams: {
-        return_url: `${window.location.protocol}//${window.location.host}/#/orderdetails/${orderId}`,
-      },
-    });
-
-    if (error) {
-      if (error.type === 'card_error' || error.type === 'validation_error') {
-        toast.error(error.message || '支付信息无效');
-      } else {
-        toast.error('支付过程中出现错误');
-      }
-      setIsLoading(false);
-    }
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div>
-        <label className="mb-2 block text-sm font-medium text-slate-700" htmlFor="payment">
-          Payment:
-        </label>
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-          <PaymentElement id="payment" options={paymentElementOptions} />
-        </div>
-      </div>
-
-      {isLoading ? (
-        <button
-          type="button"
-          disabled
-          className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white opacity-70"
-          id="payment-submit"
-        >
-          <i className="fas fa-spinner fa-spin" />
-        </button>
-      ) : (
-        <>
-          <button
-            disabled={!stripe || !elements || isCanceling}
-            type="submit"
-            className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Pay Now
-          </button>
-          {(!stripe || !elements) && (
-            <p className="text-center text-xs text-slate-500">
-              正在加载 Stripe 支付组件，请确保浏览器可访问 js.stripe.com…
-            </p>
-          )}
-        </>
-      )}
-
-      {onCancel && (
-        <button
-          type="button"
-          disabled={isLoading || isCanceling}
-          onClick={onCancel}
-          className="w-full rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
-        >
-          {isCanceling ? '正在取消...' : '取消支付'}
-        </button>
-      )}
-    </form>
-  );
-}
 
 export default function OnlinePay({
   stripeClientPromise = stripePromise,

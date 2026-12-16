@@ -1,10 +1,7 @@
 import './App.css';
 import { Toaster } from 'react-hot-toast';
-import { RouterProvider, createHashRouter } from 'react-router-dom';
+import { Navigate, RouterProvider, createHashRouter } from 'react-router-dom';
 import Layout from './components/Layout/Layout';
-import Cart from './pages/Cart/Cart';
-import Categories from './pages/Categories/Categories';
-import Products from './pages/Products/Products';
 import ProductDetails from './pages/ProductDetails/ProductDetails';
 import Login from './pages/Login/Login';
 import Register from './pages/Register/Register';
@@ -15,9 +12,7 @@ import { CartContextProvider } from './contexts/CartContext';
 import CategoryProducts from './pages/CategoryProducts/CategoryProducts';
 import { WishListContextProvider } from './contexts/WishListContext';
 import WishList from './pages/WishList/WishList';
-import CashOrder from './pages/CashOrder/CashOrder';
 import Checkout from './pages/Checkout/Checkout';
-import OnlinePay from './pages/OnlinePay/OnlinePay';
 import AllOrders from './pages/AllOrders/AllOrders';
 import OrderDetails from './pages/OrderDetails/OrderDetails';
 import UpgradeAccount from './pages/UpgradeAccount/UpgradeAccount';
@@ -44,17 +39,17 @@ function App() {
       {path:"register" , element:< Register changeHref={changeHref}/>},
       {path:"upgrade" , element:<UpgradeAccount changeHref={changeHref} userData={userData} saveUserData={saveUserData}/>},
 
-      {path:"cart" , element:<Cart changeHref={changeHref}/>},
-      {path:"categories" , element:<Categories changeHref={changeHref}/>},
-      {path:"products" , element:<Products changeHref={changeHref}/>},
+      {path:"cart" , element:<Navigate to="/?openCart=1" replace />},
+      {path:"categories" , element:<Navigate to="/" replace />},
+      {path:"products" , element:<Navigate to="/" replace />},
 
       {path:"allorders" , element:<AllOrders changeHref={changeHref}/>},
       {path:"productDetails/:id" , element:<ProductDetails/>},
       {path:"categoryproducts/:id" , element:<CategoryProducts/>},
       {path:"orderdetails/:id" , element:<OrderDetails/>},
       {path:"wishlist" , element:<ProtectedRoute isAuthenticated={Boolean(userData && !userData.is_guest)} isChecking={!authChecked}><WishList changeHref={changeHref}/></ProtectedRoute>},
-      {path:"onlinepay" , element:<OnlinePay/>},
-      {path:"cashorder" , element:<CashOrder/>},
+      {path:"onlinepay" , element:<Navigate to="/checkout" replace />},
+      {path:"cashorder" , element:<Navigate to="/checkout" replace />},
       {path:"checkout" , element:<Checkout/>},
     ]}
   ])

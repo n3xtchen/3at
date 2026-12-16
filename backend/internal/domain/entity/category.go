@@ -6,6 +6,7 @@ type Category struct {
 	Name         string
 	Description  string
 	Translations TranslationsMap
+	SectionGroup string
 	SortOrder    int
 	IsActive     bool
 	Products     []Product

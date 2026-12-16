@@ -54,17 +54,24 @@ type PaymentServiceImp struct {
 }
 
 func NewPaymentService(db *gorm.DB, gateway PaymentGateway, currency string) PaymentService {
+	return NewPaymentServiceWithPricing(db, gateway, currency, OrderPricingConfig{
+		MinDeliverySubtotalCent: DefaultMinDeliverySubtotalCents,
+	})
+}
+
+func NewPaymentServiceWithPricing(db *gorm.DB, gateway PaymentGateway, currency string, pricing OrderPricingConfig) PaymentService {
 	if currency == "" {
 		currency = "usd"
+	}
+	if pricing.MinDeliverySubtotalCent == 0 {
+		pricing.MinDeliverySubtotalCent = DefaultMinDeliverySubtotalCents
 	}
 	return &PaymentServiceImp{
 		db:       db,
 		gateway:  gateway,
 		currency: currency,
-		pricing: OrderPricingConfig{
-			MinDeliverySubtotalCent: DefaultMinDeliverySubtotalCents,
-		},
-		nowFunc: time.Now,
+		pricing:  pricing,
+		nowFunc:  time.Now,
 	}
 }
 

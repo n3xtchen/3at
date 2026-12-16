@@ -9,6 +9,18 @@ func strPtr(v string) *string { return &v }
 
 var StoreScheduleSeed = []m.StoreSchedule{
 	{
+		// Open 24/7 in unit/integration test seed so ASAP order tests do not flake by wall-clock time.
+		ScheduleKey: "store_hours",
+		Timezone:    "America/New_York",
+		Rules: []m.ScheduleRule{
+			{
+				Days:  []int{1, 2, 3, 4, 5, 6, 7},
+				Start: "00:00",
+				End:   "24:00",
+			},
+		},
+	},
+	{
 		ScheduleKey: "lunch_window",
 		Timezone:    "America/New_York",
 		Rules: []m.ScheduleRule{

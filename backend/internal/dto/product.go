@@ -54,6 +54,9 @@ type ProductRes struct {
 	ProductDesc         string              `json:"product_desc"`
 	Translations        e.TranslationsMap   `json:"translations,omitempty"`
 	ProductImage        string              `json:"product_image"`
+	IsFeatured          bool                `json:"is_featured"`
+	Badge               string              `json:"badge,omitempty"`
+	IsUpsell            bool                `json:"is_upsell"`
 	IsSpicy             bool                `json:"is_spicy"`
 	IsAvailable         bool                `json:"is_available"`
 	SortOrder           int                 `json:"sort_order"`
@@ -131,6 +134,9 @@ func ToProductRes(product *e.Product, lang ...string) ProductRes {
 		ProductDesc:         desc,
 		Translations:        product.Translations,
 		ProductImage:        product.ImageURL,
+		IsFeatured:          product.IsFeatured,
+		Badge:               product.Badge,
+		IsUpsell:            product.IsUpsell,
 		IsSpicy:             product.IsSpicy,
 		IsAvailable:         product.IsAvailable,
 		SortOrder:           product.SortOrder,

@@ -126,3 +126,33 @@ func (order *OrderHandler) Save(c *gin.Context) {
 	}
 	c.JSON(http.StatusCreated, dto.APIResponse{Code: dto.CodeSuccess, Message: "Order created successfully"})
 }
+
+// Quote calculates unified order totals (subtotal, tax, delivery fee, tip, delivery minimum).
+func (order *OrderHandler) Quote(c *gin.Context) {
+	var req dto.OrderQuoteReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	result, err := order.OrderService.QuoteOrder(req.ToEntity())
+	if err != nil {
+		writeServiceError(c, err, "Failed to quote order")
+		return
+	}
+
+	c.JSON(http.StatusOK, dto.OrderQuoteRes{
+		ServiceType:                  result.ServiceType,
+		IsDelivery:                   result.IsDelivery,
+		FulfillmentMode:              result.FulfillmentMode,
+		ScheduledAt:                  result.ScheduledAt,
+		SubtotalCents:                result.SubtotalCents,
+		TaxCents:                     result.TaxCents,
+		DeliveryFeeCents:             result.DeliveryFeeCents,
+		TipCents:                     result.TipCents,
+		TotalCents:                   result.TotalCents,
+		MinDeliverySubtotalCents:     result.MinDeliverySubtotalCents,
+		MeetsDeliveryMinimum:         result.MeetsDeliveryMinimum,
+		AmountToDeliveryMinimumCents: result.AmountToDeliveryMinimumCents,
+	})
+}

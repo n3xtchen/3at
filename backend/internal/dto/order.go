@@ -1,6 +1,7 @@
 package dto
 
 import (
+	"strings"
 	"time"
 
 	e "github.com/n3xtchen/gin-3at/internal/domain/entity"
@@ -23,11 +24,14 @@ func (c *CreateOrderItemReq) ToEntity() e.OrderItem {
 }
 
 type CreateOrderReq struct {
-	Address    CreateAddressReq     `json:"address" binding:"required"`
-	OrderItems []CreateOrderItemReq `json:"order_items" binding:"required,min=1"`
-	TipCents   int64                `json:"tip_cents"`
-	IsDelivery bool                 `json:"is_delivery"`
-	Remark     string               `json:"remark"`
+	Address         CreateAddressReq     `json:"address" binding:"required"`
+	OrderItems      []CreateOrderItemReq `json:"order_items" binding:"required,min=1"`
+	TipCents        int64                `json:"tip_cents"`
+	ServiceType     string               `json:"service_type"`
+	IsDelivery      bool                 `json:"is_delivery"`
+	FulfillmentMode string               `json:"fulfillment_mode"`
+	ScheduledAt     string               `json:"scheduled_at"`
+	Remark          string               `json:"remark"`
 }
 
 func (c CreateOrderReq) ToEntity() *e.Order {
@@ -36,13 +40,114 @@ func (c CreateOrderReq) ToEntity() *e.Order {
 		items[i] = item.ToEntity()
 	}
 
-	return &e.Order{
-		Address:    c.Address.ToEntity(),
-		Items:      items,
-		TipCents:   c.TipCents,
-		IsDelivery: c.IsDelivery,
-		Remark:     c.Remark,
+	mode := strings.ToLower(strings.TrimSpace(c.FulfillmentMode))
+	if mode != "schedule" {
+		mode = "asap"
 	}
+
+	serviceType := strings.ToLower(strings.TrimSpace(c.ServiceType))
+	isDelivery := c.IsDelivery
+	switch serviceType {
+	case "delivery":
+		isDelivery = true
+	case "pickup":
+		isDelivery = false
+	default:
+		if isDelivery {
+			serviceType = "delivery"
+		} else {
+			serviceType = "pickup"
+		}
+	}
+
+	rawScheduledAt := strings.TrimSpace(c.ScheduledAt)
+	var scheduledAt *time.Time
+	if rawScheduledAt != "" {
+		if parsed, err := time.Parse(time.RFC3339, rawScheduledAt); err == nil {
+			scheduledAt = &parsed
+		}
+	}
+
+	return &e.Order{
+		Address:         c.Address.ToEntity(),
+		Items:           items,
+		TipCents:        c.TipCents,
+		ServiceType:     serviceType,
+		IsDelivery:      isDelivery,
+		FulfillmentMode: mode,
+		ScheduledAt:     scheduledAt,
+		RawScheduledAt:  rawScheduledAt,
+		Remark:          c.Remark,
+	}
+}
+
+type OrderQuoteReq struct {
+	OrderItems      []CreateOrderItemReq `json:"order_items" binding:"required,min=1"`
+	TipCents        int64                `json:"tip_cents"`
+	ServiceType     string               `json:"service_type"`
+	IsDelivery      bool                 `json:"is_delivery"`
+	FulfillmentMode string               `json:"fulfillment_mode"`
+	ScheduledAt     string               `json:"scheduled_at"`
+}
+
+func (q OrderQuoteReq) ToEntity() *e.Order {
+	items := make([]e.OrderItem, len(q.OrderItems))
+	for i, item := range q.OrderItems {
+		items[i] = item.ToEntity()
+	}
+
+	mode := strings.ToLower(strings.TrimSpace(q.FulfillmentMode))
+	if mode != "schedule" {
+		mode = "asap"
+	}
+
+	serviceType := strings.ToLower(strings.TrimSpace(q.ServiceType))
+	isDelivery := q.IsDelivery
+	switch serviceType {
+	case "delivery":
+		isDelivery = true
+	case "pickup":
+		isDelivery = false
+	default:
+		if isDelivery {
+			serviceType = "delivery"
+		} else {
+			serviceType = "pickup"
+		}
+	}
+
+	rawScheduledAt := strings.TrimSpace(q.ScheduledAt)
+	var scheduledAt *time.Time
+	if rawScheduledAt != "" {
+		if parsed, err := time.Parse(time.RFC3339, rawScheduledAt); err == nil {
+			scheduledAt = &parsed
+		}
+	}
+
+	return &e.Order{
+		Items:           items,
+		TipCents:        q.TipCents,
+		ServiceType:     serviceType,
+		IsDelivery:      isDelivery,
+		FulfillmentMode: mode,
+		ScheduledAt:     scheduledAt,
+		RawScheduledAt:  rawScheduledAt,
+	}
+}
+
+type OrderQuoteRes struct {
+	ServiceType                  string     `json:"service_type"`
+	IsDelivery                   bool       `json:"is_delivery"`
+	FulfillmentMode              string     `json:"fulfillment_mode"`
+	ScheduledAt                  *time.Time `json:"scheduled_at,omitempty"`
+	SubtotalCents                int64      `json:"subtotal_cents"`
+	TaxCents                     int64      `json:"tax_cents"`
+	DeliveryFeeCents             int64      `json:"delivery_fee_cents"`
+	TipCents                     int64      `json:"tip_cents"`
+	TotalCents                   int64      `json:"total_cents"`
+	MinDeliverySubtotalCents     int64      `json:"min_delivery_subtotal_cents"`
+	MeetsDeliveryMinimum         bool       `json:"meets_delivery_minimum"`
+	AmountToDeliveryMinimumCents int64      `json:"amount_to_delivery_minimum_cents"`
 }
 
 type UpdateOrderReq struct {
@@ -90,6 +195,10 @@ type OrderRes struct {
 	TipCents         int64           `json:"tip_cents"`
 	TotalCents       int64           `json:"total_cents"`
 	Status           int             `json:"status"`
+	ServiceType      string          `json:"service_type"`
+	IsDelivery       bool            `json:"is_delivery"`
+	FulfillmentMode  string          `json:"fulfillment_mode,omitempty"`
+	ScheduledAt      *time.Time      `json:"scheduled_at,omitempty"`
 	Remark           string          `json:"remark"`
 	Items            []OrderItemRes  `json:"items"`
 	CreatedAt        time.Time       `json:"created_at"`
@@ -120,6 +229,14 @@ func ToOrderRes(order *e.Order) OrderRes {
 			SubtotalCents:        item.SubtotalCents,
 		})
 	}
+	serviceType := order.ServiceType
+	if serviceType == "" {
+		if order.IsDelivery || order.DeliveryFeeCents > 0 {
+			serviceType = "delivery"
+		} else {
+			serviceType = "pickup"
+		}
+	}
 	return OrderRes{
 		ID:               order.ID,
 		OrderNumber:      order.OrderNumber,
@@ -131,6 +248,10 @@ func ToOrderRes(order *e.Order) OrderRes {
 		TipCents:         order.TipCents,
 		TotalCents:       order.TotalCents,
 		Status:           int(order.Status),
+		ServiceType:      serviceType,
+		IsDelivery:       serviceType == "delivery",
+		FulfillmentMode:  order.FulfillmentMode,
+		ScheduledAt:      order.ScheduledAt,
 		Remark:           order.Remark,
 		Items:            items,
 		CreatedAt:        order.CreatedAt,

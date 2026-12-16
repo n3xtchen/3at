@@ -81,10 +81,10 @@ describe('OrderDetails', () => {
       expect(ordersApi.detail).toHaveBeenCalledWith(42);
       expect(screen.getByText(/Fried Shrimp & Crab Stick/)).toBeInTheDocument();
       expect(screen.getByText('Total Order Price : $18.50')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: '刷新订单状态' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Refresh Order Status' })).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: '刷新订单状态' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh Order Status' }));
 
     await waitFor(() => {
       expect(paymentsApi.sync).toHaveBeenCalledTimes(2);

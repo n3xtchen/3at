@@ -121,13 +121,22 @@ func setupTestServer() *gin.Engine {
 	favoriteRepository := dao.NewFavoriteDao(db.Debug())
 
 	// service
-	orderService := service.NewOrderService(db, orderRepository)
+	pricing := service.OrderPricingConfig{
+		DeliveryFeeCents:        300,
+		MinDeliverySubtotalCent: service.DefaultMinDeliverySubtotalCents,
+	}
+	orderService := service.NewOrderServiceWithPricing(db, orderRepository, pricing)
 	userService := service.NewUserService(userRepository)
 	categoryService := service.NewCategoryService(categoryRepository)
 	productService := service.NewProductService(productRepository)
 	cartService := service.NewCartService(cartRepository, productRepository)
 	favoriteService := service.NewFavoriteService(favoriteRepository, productRepository)
-	paymentService := service.NewPaymentService(db, paymentGateway, "usd")
+	paymentService := service.NewPaymentServiceWithPricing(db, paymentGateway, "usd", pricing)
+	storeService := service.NewStoreService(productRepository, service.StoreConfig{
+		DeliveryFeeCents:         300,
+		MinDeliverySubtotalCents: service.DefaultMinDeliverySubtotalCents,
+		TaxRate:                  service.DefaultNJSalesTaxRate,
+	})
 
 	// handler
 	orderHandler := handler.NewOrderHandler(orderService)
@@ -137,8 +146,9 @@ func setupTestServer() *gin.Engine {
 	cartHandler := handler.NewCartHandler(cartService)
 	favoriteHandler := handler.NewFavoriteHandler(favoriteService)
 	paymentHandler := handler.NewPaymentHandler(paymentService)
+	storeHandler := handler.NewStoreHandler(storeService)
 
-	r := router.SetupRouter(sessionInitor.MiddleWares(), userHandler, orderHandler, categoryHandler, productHandler, cartHandler, favoriteHandler, paymentHandler)
+	r := router.SetupRouter(sessionInitor.MiddleWares(), userHandler, orderHandler, categoryHandler, productHandler, cartHandler, favoriteHandler, paymentHandler, storeHandler)
 
 	return r
 }

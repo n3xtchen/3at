@@ -14,7 +14,7 @@ import (
 	"github.com/n3xtchen/gin-3at/internal/middleware"
 )
 
-func SetupRouter(middlewares []gin.HandlerFunc, userHandler *handler.UserHandler, orderHandler *handler.OrderHandler, categoryHandler *handler.CategoryHandler, productHandler *handler.ProductHandler, cartHandler *handler.CartHandler, favoriteHandler *handler.FavoriteHandler, paymentHandler *handler.PaymentHandler) *gin.Engine {
+func SetupRouter(middlewares []gin.HandlerFunc, userHandler *handler.UserHandler, orderHandler *handler.OrderHandler, categoryHandler *handler.CategoryHandler, productHandler *handler.ProductHandler, cartHandler *handler.CartHandler, favoriteHandler *handler.FavoriteHandler, paymentHandler *handler.PaymentHandler, storeHandlers ...*handler.StoreHandler) *gin.Engine {
 
 	router := gin.Default()
 
@@ -47,6 +47,12 @@ func SetupRouter(middlewares []gin.HandlerFunc, userHandler *handler.UserHandler
 		v1.GET("/products", productHandler.GetAllProducts)
 		v1.GET("/product/list", productHandler.GetAllProducts)
 
+		// Store Info & Order Quote
+		if len(storeHandlers) > 0 && storeHandlers[0] != nil {
+			v1.GET("/store/info", storeHandlers[0].GetInfo)
+		}
+		v1.POST("/orders/quote", orderHandler.Quote)
+
 		// Stripe Webhook (public, verified via Stripe-Signature)
 		v1.POST("/webhooks/stripe", paymentHandler.Webhook)
 
@@ -61,6 +67,7 @@ func SetupRouter(middlewares []gin.HandlerFunc, userHandler *handler.UserHandler
 			sessionAuthed.POST("/carts/create", cartHandler.Add)
 			sessionAuthed.POST("/carts/update", cartHandler.Update)
 			sessionAuthed.POST("/carts/delete", cartHandler.Delete)
+			sessionAuthed.POST("/carts/clear", cartHandler.Clear)
 
 			// Orders
 			sessionAuthed.GET("/orders", orderHandler.List)

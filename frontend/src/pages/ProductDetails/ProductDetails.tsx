@@ -7,16 +7,18 @@ import { productContext } from '../../contexts/ProductContext';
 import type { CartModifierSelection, ModifierGroupDto, ProductVariantDto } from '../../types/api';
 import SmartImage from '../../components/SmartImage/SmartImage';
 import { formatCents } from '../../utils/currency';
+import { formatLunchWindowLabel } from '../../utils/schedule';
+import type { StoreInfoDto } from '../../types/api';
 
 function isReadOnlyFixedGroup(group: ModifierGroupDto): boolean {
   const availableOptions = (group.options || []).filter((o) => o.is_available);
   return group.min_select === 1 && group.max_select === 1 && availableOptions.length === 1;
 }
 
-function getUnavailableLabel(reason?: string): string {
+function getUnavailableLabel(reason?: string, storeInfo?: StoreInfoDto | null): string {
   switch (reason) {
     case 'LUNCH_ONLY':
-      return 'Lunch Only (Mon–Fri 11:00–15:00)';
+      return `Lunch Only (${formatLunchWindowLabel(storeInfo)})`;
     case 'OUT_OF_STOCK':
       return 'Out of Stock';
     case 'SOLD_OUT':
@@ -29,7 +31,7 @@ function getUnavailableLabel(reason?: string): string {
 }
 
 export default function ProductDetails() {
-  const { addToCart } = useContext(cartContext);
+  const { addToCart, storeInfo } = useContext(cartContext);
   const { productInfo, getProductDetails } = useContext(productContext);
   const [isLoading, setIsLoading] = useState(false);
   const [selectedVariantId, setSelectedVariantId] = useState<number | null>(null);
@@ -144,7 +146,7 @@ export default function ProductDetails() {
       return;
     }
     if (!selectedVariant.is_orderable) {
-      toast.error(getUnavailableLabel(selectedVariant.unavailable_reason));
+      toast.error(getUnavailableLabel(selectedVariant.unavailable_reason, storeInfo));
       return;
     }
 
@@ -286,7 +288,7 @@ export default function ProductDetails() {
                         <div className="font-semibold">{variant.name}</div>
                         {disabled && (
                           <div className="mt-0.5 text-[11px] font-medium text-amber-600">
-                            {getUnavailableLabel(variant.unavailable_reason)}
+                            {getUnavailableLabel(variant.unavailable_reason, storeInfo)}
                           </div>
                         )}
                       </div>

@@ -64,8 +64,11 @@ export default function WishList({ changeHref }: { changeHref: (value: string) =
             translations: fav.translations,
             default_price_cents: fav.price_cents,
             img_path: fav.img_path,
+            raw_image_url: null,
+            is_featured: false,
             is_spicy: false,
             is_available: true,
+            sort_order: 0,
             ratingsAverage: 4.8,
             variants: [],
           };

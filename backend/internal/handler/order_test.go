@@ -9,13 +9,14 @@ import (
 
 	e "github.com/n3xtchen/gin-3at/internal/domain/entity"
 	"github.com/n3xtchen/gin-3at/internal/dto"
+	"github.com/n3xtchen/gin-3at/internal/service"
 )
 
 var (
 	orderMock = map[string]interface{}{
 		"address": map[string]interface{}{
 			"name":    "John Doe",
-			"phone":   "12345678901",
+			"phone":   "(973) 555-0188",
 			"address": "123 Main St",
 		},
 		"order_items": []map[string]interface{}{
@@ -37,6 +38,19 @@ type OrderServiceMock struct{}
 
 func (m *OrderServiceMock) CreateOrder(order *e.Order) error {
 	return nil
+}
+
+func (m *OrderServiceMock) QuoteOrder(order *e.Order) (*service.OrderQuoteResult, error) {
+	return &service.OrderQuoteResult{
+		ServiceType:              "pickup",
+		IsDelivery:               false,
+		FulfillmentMode:          "asap",
+		SubtotalCents:            1165,
+		TaxCents:                 77,
+		TotalCents:               1242,
+		MinDeliverySubtotalCents: 1500,
+		MeetsDeliveryMinimum:     true,
+	}, nil
 }
 
 func (m *OrderServiceMock) ListOrdersByBuyerID(buyerID int) ([]*e.Order, error) {

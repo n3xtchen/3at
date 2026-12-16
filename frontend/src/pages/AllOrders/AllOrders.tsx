@@ -74,10 +74,10 @@ export default function AllOrders({ changeHref }: { changeHref: (value: string) 
         <h2 className="text-xl font-bold text-slate-900">No Orders Yet</h2>
         <p className="mt-1 text-sm text-slate-500">Your placed orders will appear here.</p>
         <Link
-          to="/products"
+          to="/"
           className="mt-6 inline-block rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
         >
-          Start Shopping
+          Browse Menu
         </Link>
       </div>
     );

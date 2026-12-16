@@ -27,7 +27,11 @@ type Order struct {
 	DeliveryFeeCents int64       // 配送费（美分）
 	TipCents         int64       // 顾客小费（美分）
 	TotalCents       int64       // 实付总额（美分）
-	IsDelivery       bool        // 是否外送（用于起送价校验，默认按地址或请求指定）
+	ServiceType      string      // 履约方式: pickup | delivery
+	IsDelivery       bool        // 是否外送（与 ServiceType == "delivery" 同步）
+	FulfillmentMode  string      // 取餐时间维度: asap | schedule
+	ScheduledAt      *time.Time  // 预约时间（schedule 模式下必填）
+	RawScheduledAt   string      // 原始预约时间字符串（用于服务层校验非法格式）
 	Status           OrderStatus // 订单状态
 	PaymentIntentID  string      // Stripe PaymentIntent ID
 	Remark           string      // 备注

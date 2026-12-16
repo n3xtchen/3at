@@ -14,6 +14,7 @@ type CategoryRes struct {
 	Name         string            `json:"name"`
 	Description  string            `json:"description"`
 	Translations e.TranslationsMap `json:"translations,omitempty"`
+	SectionGroup string            `json:"section_group,omitempty"`
 	SortOrder    int               `json:"sort_order"`
 	IsActive     bool              `json:"is_active"`
 }
@@ -40,6 +41,7 @@ func ToCategoryRes(category *e.Category, lang ...string) CategoryRes {
 		Name:         name,
 		Description:  desc,
 		Translations: category.Translations,
+		SectionGroup: category.SectionGroup,
 		SortOrder:    category.SortOrder,
 		IsActive:     category.IsActive,
 	}

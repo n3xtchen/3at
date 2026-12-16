@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"log"
+	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -13,7 +14,128 @@ import (
 	e "github.com/n3xtchen/gin-3at/internal/domain/entity"
 )
 
-const DefaultStoreTimezone = "America/New_York"
+const (
+	DefaultStoreTimezone = "America/New_York"
+	MinScheduleLeadTime  = 15 * time.Minute
+	MaxScheduleHorizon   = 7 * 24 * time.Hour
+)
+
+// DefaultStoreHoursSchedule 返回门店默认营业时间（America/New_York，周二公休，周一/三-六 11:00-22:00，周日 12:00-22:00）。
+func DefaultStoreHoursSchedule() e.StoreSchedule {
+	return e.StoreSchedule{
+		ScheduleKey: "store_hours",
+		Timezone:    DefaultStoreTimezone,
+		Rules: []e.ScheduleRule{
+			{Days: []int{1, 3, 4, 5, 6}, Start: "11:00", End: "22:00"},
+			{Days: []int{7}, Start: "12:00", End: "22:00"},
+		},
+	}
+}
+
+// DefaultLunchWindowSchedule 返回默认午市时段（工作日排除周二公休，11:00-15:00）。
+func DefaultLunchWindowSchedule() e.StoreSchedule {
+	return e.StoreSchedule{
+		ScheduleKey: "lunch_window",
+		Timezone:    DefaultStoreTimezone,
+		Rules: []e.ScheduleRule{
+			{Days: []int{1, 3, 4, 5}, Start: "11:00", End: "15:00"},
+		},
+	}
+}
+
+// NormalizeServiceType 规范化履约方式（pickup | delivery），兼容旧字段 is_delivery。
+func NormalizeServiceType(serviceType string, isDelivery bool) (string, bool) {
+	switch strings.ToLower(strings.TrimSpace(serviceType)) {
+	case "delivery":
+		return "delivery", true
+	case "pickup":
+		return "pickup", false
+	default:
+		if isDelivery {
+			return "delivery", true
+		}
+		return "pickup", false
+	}
+}
+
+// NormalizeUSPhone 校验美国 10 位号码（兼容 +1 / 1 前缀与常见括号/短横线/空格格式），并规范化为 E.164（+1XXXXXXXXXX）。
+func NormalizeUSPhone(raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", ErrInvalidPhone
+	}
+	var digits strings.Builder
+	for i, r := range trimmed {
+		switch {
+		case r >= '0' && r <= '9':
+			digits.WriteRune(r)
+		case r == '+' && i == 0:
+			// allow leading +
+		case r == ' ' || r == '-' || r == '(' || r == ')' || r == '.':
+			// allow common formatting separators
+		default:
+			return "", ErrInvalidPhone
+		}
+	}
+	d := digits.String()
+	if len(d) == 11 && d[0] == '1' {
+		d = d[1:]
+	}
+	if len(d) != 10 {
+		return "", ErrInvalidPhone
+	}
+	// US NANP area code & exchange cannot start with 0 or 1
+	if d[0] < '2' || d[3] < '2' {
+		return "", ErrInvalidPhone
+	}
+	return "+1" + d, nil
+}
+
+// ValidateStoreOpenForASAP 校验 ASAP 模式下门店当前是否营业。
+func ValidateStoreOpenForASAP(now time.Time, schedules map[string]e.StoreSchedule) error {
+	storeHours, ok := schedules["store_hours"]
+	if !ok {
+		storeHours = DefaultStoreHoursSchedule()
+	}
+	storeHoursKey := "store_hours"
+	storeScheduleMap := map[string]e.StoreSchedule{
+		storeHoursKey: storeHours,
+	}
+	if !IsWithinSchedule(now, &storeHoursKey, storeScheduleMap) {
+		return ErrStoreClosed
+	}
+	return nil
+}
+
+// ValidateScheduledAt 校验预约模式下的 scheduled_at：必填、必须在 [now+15m, now+7d] 内且处于门店营业时间内。
+func ValidateScheduledAt(now time.Time, scheduledAt *time.Time, rawScheduledAt string, schedules map[string]e.StoreSchedule) error {
+	if scheduledAt == nil {
+		return ErrInvalidScheduleTime
+	}
+	if strings.TrimSpace(rawScheduledAt) != "" {
+		if _, err := time.Parse(time.RFC3339, strings.TrimSpace(rawScheduledAt)); err != nil {
+			return ErrInvalidScheduleTime
+		}
+	}
+	minTime := now.Add(MinScheduleLeadTime)
+	maxTime := now.Add(MaxScheduleHorizon)
+	if scheduledAt.Before(minTime) || scheduledAt.After(maxTime) {
+		return ErrInvalidScheduleTime
+	}
+
+	storeHours, ok := schedules["store_hours"]
+	if !ok {
+		storeHours = DefaultStoreHoursSchedule()
+	}
+	storeHoursKey := "store_hours"
+	storeScheduleMap := map[string]e.StoreSchedule{
+		storeHoursKey: storeHours,
+	}
+	if !IsWithinSchedule(*scheduledAt, &storeHoursKey, storeScheduleMap) {
+		return ErrInvalidScheduleTime
+	}
+	return nil
+}
 
 // NormalizeSpecialInstructions 对特殊备注做首尾去空格与多空白压缩。
 func NormalizeSpecialInstructions(s string) string {
@@ -96,6 +218,30 @@ func IsWithinSchedule(now time.Time, scheduleKey *string, schedules map[string]e
 		}
 	}
 	return false
+}
+
+// IsOrderAllowedInSchedule 根据取餐模式校验时段限制：
+// - asap 模式：按当前时间 now 校验；
+// - schedule 模式：必须传入合法 scheduledAt，并按 scheduledAt 校验时段窗口（严禁不传时间放行）。
+func IsOrderAllowedInSchedule(now time.Time, fulfillmentMode string, scheduledAt *time.Time, scheduleKey *string, schedules map[string]e.StoreSchedule) bool {
+	if scheduleKey == nil || *scheduleKey == "" {
+		return true
+	}
+	if strings.EqualFold(strings.TrimSpace(fulfillmentMode), "schedule") {
+		if scheduledAt == nil {
+			return false
+		}
+		return IsWithinSchedule(*scheduledAt, scheduleKey, schedules)
+	}
+	return IsWithinSchedule(now, scheduleKey, schedules)
+}
+
+// CalculateTaxCents 按税率计算消费税（四舍五入到美分）。
+func CalculateTaxCents(taxableBase int64, taxRate float64) int64 {
+	if taxableBase <= 0 || taxRate <= 0 {
+		return 0
+	}
+	return int64(math.Round(float64(taxableBase) * taxRate))
 }
 
 // ComputeVariantAvailability 按第 6.1 节计算规格实时可用状态。

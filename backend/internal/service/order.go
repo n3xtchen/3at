@@ -3,8 +3,8 @@ package service
 import (
 	"errors"
 	"fmt"
-	"math"
 	"sort"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -18,6 +18,8 @@ import (
 const (
 	// DefaultMinDeliverySubtotalCents 外送起送价（税前商品小计 $15.00）
 	DefaultMinDeliverySubtotalCents int64 = 1500
+	// DefaultNJSalesTaxRate 新泽西州消费税率（6.625%）
+	DefaultNJSalesTaxRate float64 = 0.06625
 )
 
 type OrderPricingConfig struct {
@@ -27,8 +29,24 @@ type OrderPricingConfig struct {
 	TaxIncludesDeliveryFee  bool    // 税基是否包含配送费，默认 false
 }
 
+type OrderQuoteResult struct {
+	ServiceType                  string
+	IsDelivery                   bool
+	FulfillmentMode              string
+	ScheduledAt                  *time.Time
+	SubtotalCents                int64
+	TaxCents                     int64
+	DeliveryFeeCents             int64
+	TipCents                     int64
+	TotalCents                   int64
+	MinDeliverySubtotalCents     int64
+	MeetsDeliveryMinimum         bool
+	AmountToDeliveryMinimumCents int64
+}
+
 type OrderService interface {
 	CreateOrder(order *e.Order) error
+	QuoteOrder(order *e.Order) (*OrderQuoteResult, error)
 	GetOrderDetail(orderID int) (*e.Order, error)
 	ListOrdersByBuyerID(buyerID int) ([]*e.Order, error)
 }
@@ -41,13 +59,20 @@ type OrderServiceImp struct {
 }
 
 func NewOrderService(db *gorm.DB, orderRepo repo.OrderRepository) OrderService {
+	return NewOrderServiceWithPricing(db, orderRepo, OrderPricingConfig{
+		MinDeliverySubtotalCent: DefaultMinDeliverySubtotalCents,
+	})
+}
+
+func NewOrderServiceWithPricing(db *gorm.DB, orderRepo repo.OrderRepository, pricing OrderPricingConfig) OrderService {
+	if pricing.MinDeliverySubtotalCent == 0 {
+		pricing.MinDeliverySubtotalCent = DefaultMinDeliverySubtotalCents
+	}
 	return &OrderServiceImp{
 		db:        db,
 		OrderRepo: orderRepo,
-		Pricing: OrderPricingConfig{
-			MinDeliverySubtotalCent: DefaultMinDeliverySubtotalCents,
-		},
-		NowFunc: time.Now,
+		Pricing:   pricing,
+		NowFunc:   time.Now,
 	}
 }
 
@@ -68,6 +93,29 @@ func createOrderTx(tx *gorm.DB, order *e.Order, pricing OrderPricingConfig, now 
 	}
 	if order.TipCents < 0 {
 		return ErrInvalidOrder
+	}
+
+	serviceType, isDelivery := NormalizeServiceType(order.ServiceType, order.IsDelivery)
+	order.ServiceType = serviceType
+	order.IsDelivery = isDelivery
+
+	if strings.TrimSpace(order.Address.Name) == "" {
+		return ErrInvalidOrder
+	}
+	normalizedPhone, err := NormalizeUSPhone(order.Address.Phone)
+	if err != nil {
+		return err
+	}
+	order.Address.Name = strings.TrimSpace(order.Address.Name)
+	order.Address.Phone = normalizedPhone
+	order.Address.Address = strings.TrimSpace(order.Address.Address)
+	if isDelivery && order.Address.Address == "" {
+		return ErrDeliveryAddressRequired
+	}
+
+	fulfillmentMode := strings.ToLower(strings.TrimSpace(order.FulfillmentMode))
+	if fulfillmentMode != "schedule" {
+		fulfillmentMode = "asap"
 	}
 
 	// 收集所有涉及的 variant_id 并按升序排列，避免并发死锁。
@@ -95,6 +143,18 @@ func createOrderTx(tx *gorm.DB, order *e.Order, pricing OrderPricingConfig, now 
 		schedules[sm.ScheduleKey] = sm.ToEntity()
 	}
 
+	// 预约模式强制校验 scheduled_at（必填、未来 15 分钟至 7 天内且在营业时段内）；
+	// 即时模式（asap）强制校验门店当前是否在营业时间内。
+	if fulfillmentMode == "schedule" {
+		if err := ValidateScheduledAt(now, order.ScheduledAt, order.RawScheduledAt, schedules); err != nil {
+			return err
+		}
+	} else {
+		if err := ValidateStoreOpenForASAP(now, schedules); err != nil {
+			return err
+		}
+	}
+
 	// 1 & 3a: 按 variant_id 升序 SELECT ... FOR UPDATE 锁定规格行，并加载商品与修饰组
 	lockedVariants := make(map[int]m.ProductVariant, len(variantIDs))
 	productsByID := make(map[uint]m.Product, len(variantIDs))
@@ -118,8 +178,8 @@ func createOrderTx(tx *gorm.DB, order *e.Order, pricing OrderPricingConfig, now 
 		if !product.IsAvailable || !variant.IsAvailable {
 			return ErrProductUnavailable
 		}
-		// 校验时段窗口
-		if !IsWithinSchedule(now, variant.ScheduleKey, schedules) {
+		// 校验时段窗口（asap 按当前时间，schedule 严格按合法 scheduled_at 校验）
+		if !IsOrderAllowedInSchedule(now, fulfillmentMode, order.ScheduledAt, variant.ScheduleKey, schedules) {
 			return ErrOutsideSchedule
 		}
 		// 校验限量库存
@@ -206,7 +266,7 @@ func createOrderTx(tx *gorm.DB, order *e.Order, pricing OrderPricingConfig, now 
 	if pricing.TaxIncludesDeliveryFee {
 		taxableBase += deliveryFeeCents
 	}
-	taxCents := int64(math.Round(float64(taxableBase) * pricing.TaxRate))
+	taxCents := CalculateTaxCents(taxableBase, pricing.TaxRate)
 	tipCents := order.TipCents
 	totalCents := subtotalCents + taxCents + deliveryFeeCents + tipCents
 
@@ -227,6 +287,9 @@ func createOrderTx(tx *gorm.DB, order *e.Order, pricing OrderPricingConfig, now 
 		TipCents:         tipCents,
 		TotalCents:       totalCents,
 		Status:           uint(e.OrderStatusUnpaid),
+		ServiceType:      serviceType,
+		FulfillmentMode:  fulfillmentMode,
+		ScheduledAt:      order.ScheduledAt,
 		Remark:           order.Remark,
 	}
 	if err := tx.Create(orderModel).Error; err != nil {
@@ -288,9 +351,108 @@ func createOrderTx(tx *gorm.DB, order *e.Order, pricing OrderPricingConfig, now 
 	order.TipCents = tipCents
 	order.TotalCents = totalCents
 	order.Status = e.OrderStatusUnpaid
+	order.ServiceType = serviceType
+	order.IsDelivery = isDelivery
+	order.FulfillmentMode = fulfillmentMode
 	order.Items = createdItems
 	order.CreatedAt = orderModel.CreatedAt
 	return nil
+}
+
+// QuoteOrder 统一算价接口：与 CreateOrder 共用后端税率、配送费、起送价和修饰项加价口径，不落库不扣库存。
+func (s *OrderServiceImp) QuoteOrder(order *e.Order) (*OrderQuoteResult, error) {
+	if order == nil || len(order.Items) == 0 || order.TipCents < 0 {
+		return nil, ErrInvalidOrder
+	}
+
+	serviceType, isDelivery := NormalizeServiceType(order.ServiceType, order.IsDelivery)
+	fulfillmentMode := strings.ToLower(strings.TrimSpace(order.FulfillmentMode))
+	if fulfillmentMode != "schedule" {
+		fulfillmentMode = "asap"
+	}
+
+	variantIDSet := make(map[int]struct{}, len(order.Items))
+	variantIDs := make([]int, 0, len(order.Items))
+	for _, item := range order.Items {
+		if item.VariantID <= 0 || item.Quantity <= 0 {
+			return nil, ErrInvalidOrder
+		}
+		if _, exists := variantIDSet[item.VariantID]; !exists {
+			variantIDSet[item.VariantID] = struct{}{}
+			variantIDs = append(variantIDs, item.VariantID)
+		}
+	}
+	sort.Ints(variantIDs)
+
+	variantsByID := make(map[int]m.ProductVariant, len(variantIDs))
+	uintVariantIDs := make([]uint, 0, len(variantIDs))
+	for _, vid := range variantIDs {
+		var variant m.ProductVariant
+		if err := s.db.First(&variant, vid).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil, ErrVariantNotFound
+			}
+			return nil, err
+		}
+		variantsByID[vid] = variant
+		uintVariantIDs = append(uintVariantIDs, variant.ID)
+	}
+
+	groupsByVariant, err := loadModifierGroupsTx(s.db, uintVariantIDs)
+	if err != nil {
+		return nil, err
+	}
+
+	var subtotalCents int64
+	for _, reqItem := range order.Items {
+		variant := variantsByID[reqItem.VariantID]
+		groups := groupsByVariant[variant.ID]
+		_, _, modifiersPriceCents, err := ValidateAndResolveModifiers(groups, reqItem.RequestModifiers)
+		if err != nil {
+			return nil, err
+		}
+		unitPriceCents := variant.PriceCents + modifiersPriceCents
+		subtotalCents += unitPriceCents * int64(reqItem.Quantity)
+	}
+
+	minSubtotal := s.Pricing.MinDeliverySubtotalCent
+	if minSubtotal <= 0 {
+		minSubtotal = DefaultMinDeliverySubtotalCents
+	}
+
+	var deliveryFeeCents int64
+	meetsDeliveryMinimum := true
+	var amountToMin int64
+	if isDelivery {
+		deliveryFeeCents = s.Pricing.DeliveryFeeCents
+		if subtotalCents < minSubtotal {
+			meetsDeliveryMinimum = false
+			amountToMin = minSubtotal - subtotalCents
+		}
+	}
+
+	taxableBase := subtotalCents
+	if s.Pricing.TaxIncludesDeliveryFee {
+		taxableBase += deliveryFeeCents
+	}
+	taxCents := CalculateTaxCents(taxableBase, s.Pricing.TaxRate)
+	tipCents := order.TipCents
+	totalCents := subtotalCents + taxCents + deliveryFeeCents + tipCents
+
+	return &OrderQuoteResult{
+		ServiceType:                  serviceType,
+		IsDelivery:                   isDelivery,
+		FulfillmentMode:              fulfillmentMode,
+		ScheduledAt:                  order.ScheduledAt,
+		SubtotalCents:                subtotalCents,
+		TaxCents:                     taxCents,
+		DeliveryFeeCents:             deliveryFeeCents,
+		TipCents:                     tipCents,
+		TotalCents:                   totalCents,
+		MinDeliverySubtotalCents:     minSubtotal,
+		MeetsDeliveryMinimum:         meetsDeliveryMinimum,
+		AmountToDeliveryMinimumCents: amountToMin,
+	}, nil
 }
 
 func loadModifierGroupsTx(tx *gorm.DB, variantIDs []uint) (map[uint][]e.ModifierGroup, error) {

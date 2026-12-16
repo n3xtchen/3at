@@ -42,3 +42,18 @@ func TestLoadDotEnvDoesNotOverrideExistingEnv(t *testing.T) {
 		t.Fatalf("expected STRIPE_SECRET_KEY=sk_test_from_file, got %q", got)
 	}
 }
+
+func TestTaxRateDefaultAndOverride(t *testing.T) {
+	t.Setenv("TAX_RATE", "")
+	_ = os.Unsetenv("TAX_RATE")
+	conf := InitConfig()
+	if conf.TaxRate != 0.06625 {
+		t.Fatalf("expected default NJ TaxRate=0.06625, got %v", conf.TaxRate)
+	}
+
+	t.Setenv("TAX_RATE", "0.07")
+	confOverride := InitConfig()
+	if confOverride.TaxRate != 0.07 {
+		t.Fatalf("expected overridden TaxRate=0.07, got %v", confOverride.TaxRate)
+	}
+}

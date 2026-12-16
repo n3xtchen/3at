@@ -39,11 +39,11 @@ describe('UpgradeAccount', () => {
       </MemoryRouter>
     );
 
-    fireEvent.change(screen.getByLabelText(/用户名/i), { target: { value: 'alice' } });
-    fireEvent.change(screen.getByLabelText(/邮箱/i), { target: { value: 'alice@example.com' } });
-    fireEvent.change(screen.getByLabelText(/密码/i), { target: { value: 'password123' } });
+    fireEvent.change(screen.getByLabelText(/^Username$/i), { target: { value: 'alice' } });
+    fireEvent.change(screen.getByLabelText(/^Email$/i), { target: { value: 'alice@example.com' } });
+    fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: 'password123' } });
 
-    const submitBtn = screen.getByRole('button', { name: '确认升级账号' });
+    const submitBtn = screen.getByRole('button', { name: 'Confirm Account Upgrade' });
     await waitFor(() => expect(submitBtn).not.toBeDisabled());
     fireEvent.click(submitBtn);
 
@@ -77,11 +77,11 @@ describe('UpgradeAccount', () => {
       </MemoryRouter>
     );
 
-    fireEvent.click(screen.getByRole('button', { name: '绑定已有账号' }));
-    fireEvent.change(screen.getByLabelText(/已有用户名/i), { target: { value: 'bob' } });
-    fireEvent.change(screen.getByLabelText(/密码/i), { target: { value: 'password123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Link Existing Account' }));
+    fireEvent.change(screen.getByLabelText(/Existing Username/i), { target: { value: 'bob' } });
+    fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: 'password123' } });
 
-    const submitBtn = screen.getByRole('button', { name: '登录并绑定访客数据' });
+    const submitBtn = screen.getByRole('button', { name: 'Sign In & Link Guest Data' });
     await waitFor(() => expect(submitBtn).not.toBeDisabled());
     fireEvent.click(submitBtn);
 
