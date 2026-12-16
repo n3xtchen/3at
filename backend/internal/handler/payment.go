@@ -21,6 +21,17 @@ func NewPaymentHandler(paymentService service.PaymentService) *PaymentHandler {
 	return &PaymentHandler{PaymentService: paymentService}
 }
 
+// CreateIntent creates a pending order and Stripe PaymentIntent.
+// @Summary Create Stripe PaymentIntent
+// @Tags payments
+// @Accept json
+// @Produce json
+// @Param request body dto.CreateOrderReq true "Order details"
+// @Success 201 {object} service.CreatePaymentResult "Created PaymentIntent"
+// @Failure 400 {object} map[string]string "Invalid request parameters"
+// @Failure 401 {object} map[string]string "Unauthorized"
+// @Failure 503 {object} map[string]string "Payment gateway not configured"
+// @Router /payments/create-intent [post]
 func (h *PaymentHandler) CreateIntent(c *gin.Context) {
 	userID, ok := currentOrderUserID(c)
 	if !ok {
@@ -46,6 +57,15 @@ func (h *PaymentHandler) CreateIntent(c *gin.Context) {
 	c.JSON(http.StatusCreated, result)
 }
 
+// Cancel cancels an unpaid order, cancels its PaymentIntent, and restores stock.
+// @Summary Cancel order payment
+// @Tags payments
+// @Produce json
+// @Param id path int true "Order ID"
+// @Success 200 {object} map[string]string "Order payment canceled"
+// @Failure 400 {object} map[string]string "Invalid order ID"
+// @Failure 401 {object} map[string]string "Unauthorized"
+// @Router /payments/{id}/cancel [post]
 func (h *PaymentHandler) Cancel(c *gin.Context) {
 	userID, ok := currentOrderUserID(c)
 	if !ok {
@@ -66,6 +86,15 @@ func (h *PaymentHandler) Cancel(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Order payment canceled"})
 }
 
+// Sync queries Stripe for the latest PaymentIntent status and syncs the order.
+// @Summary Sync order payment status
+// @Tags payments
+// @Produce json
+// @Param id path int true "Order ID"
+// @Success 200 {object} map[string]string "Order payment synced"
+// @Failure 400 {object} map[string]string "Invalid order ID"
+// @Failure 401 {object} map[string]string "Unauthorized"
+// @Router /payments/{id}/sync [post]
 func (h *PaymentHandler) Sync(c *gin.Context) {
 	userID, ok := currentOrderUserID(c)
 	if !ok {
@@ -86,6 +115,15 @@ func (h *PaymentHandler) Sync(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Order payment synced"})
 }
 
+// Webhook verifies Stripe-Signature and handles payment lifecycle events idempotently.
+// @Summary Stripe webhook callback
+// @Tags payments
+// @Accept json
+// @Produce json
+// @Success 200 {object} map[string]bool "Webhook received"
+// @Failure 400 {object} map[string]string "Invalid signature or payload"
+// @Failure 503 {object} map[string]string "Payment gateway not configured"
+// @Router /webhooks/stripe [post]
 func (h *PaymentHandler) Webhook(c *gin.Context) {
 	payload, err := io.ReadAll(io.LimitReader(c.Request.Body, 1<<20))
 	if err != nil {

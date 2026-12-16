@@ -7,17 +7,109 @@ definitions:
       message:
         type: string
     type: object
-  dto.CategroyRes:
+  dto.AddCartItemReq:
+    properties:
+      quantity:
+        type: integer
+      selected_modifiers:
+        items:
+          $ref: '#/definitions/entity.CartModifierSelection'
+        type: array
+      special_instructions:
+        type: string
+      variant_id:
+        type: integer
+    required:
+    - quantity
+    - variant_id
+    type: object
+  dto.CartItemRes:
+    properties:
+      base_price_cents:
+        type: integer
+      id:
+        type: integer
+      image_url:
+        type: string
+      is_orderable:
+        type: boolean
+      item_code:
+        type: string
+      modifiers_price_cents:
+        type: integer
+      options_hash:
+        type: string
+      product_id:
+        type: integer
+      product_name:
+        type: string
+      quantity:
+        type: integer
+      schedule_key:
+        type: string
+      selected_modifiers:
+        items:
+          $ref: '#/definitions/dto.CartModifierRes'
+        type: array
+      special_instructions:
+        type: string
+      subtotal_cents:
+        type: integer
+      unavailable_reason:
+        type: string
+      unit_price_cents:
+        type: integer
+      variant_id:
+        type: integer
+      variant_name:
+        type: string
+    type: object
+  dto.CartModifierRes:
+    properties:
+      extra_price_cents:
+        type: integer
+      group_code:
+        type: string
+      group_id:
+        type: integer
+      group_title:
+        type: string
+      option_id:
+        type: integer
+      option_name:
+        type: string
+      translations:
+        $ref: '#/definitions/entity.TranslationsMap'
+    type: object
+  dto.CartRes:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/dto.CartItemRes'
+        type: array
+      subtotal_cents:
+        type: integer
+      total_quantity:
+        type: integer
+    type: object
+  dto.CategoryRes:
     properties:
       category_id:
-        description: ID of the CategoryID
         type: integer
       description:
-        description: Description of the CategoryID
         type: string
+      is_active:
+        type: boolean
       name:
-        description: Name of the CategoryID
         type: string
+      section_group:
+        type: string
+      slug:
+        type: string
+      sort_order:
+        type: integer
+      translations:
+        $ref: '#/definitions/entity.TranslationsMap'
     type: object
   dto.Code:
     enum:
@@ -28,53 +120,119 @@ definitions:
   dto.CreateAddressReq:
     properties:
       address:
-        description: Full address
-        maxLength: 50
+        description: Required for delivery, optional for pickup
+        maxLength: 255
         type: string
       name:
-        description: Name of the person
-        maxLength: 20
+        description: Customer name
+        maxLength: 64
         type: string
       phone:
-        description: Phone number
+        description: US 10-digit phone number
+        maxLength: 32
         type: string
     required:
-    - address
     - name
     - phone
     type: object
   dto.CreateOrderItemReq:
     properties:
-      price:
-        description: Price of the product at the time of order
-        type: number
-      product_id:
-        description: ID of the Product
-        type: integer
       quantity:
-        description: Quantity of the product in the Order
         minimum: 1
         type: integer
+      selected_modifiers:
+        items:
+          $ref: '#/definitions/entity.CartModifierSelection'
+        type: array
+      special_instructions:
+        type: string
+      variant_id:
+        type: integer
     required:
-    - price
-    - product_id
     - quantity
+    - variant_id
     type: object
   dto.CreateOrderReq:
     properties:
       address:
         $ref: '#/definitions/dto.CreateAddressReq'
-      amount:
-        description: Total amount of the order
-        type: number
+      fulfillment_mode:
+        type: string
+      is_delivery:
+        type: boolean
       order_items:
         items:
           $ref: '#/definitions/dto.CreateOrderItemReq'
+        minItems: 1
         type: array
+      remark:
+        type: string
+      scheduled_at:
+        type: string
+      service_type:
+        type: string
+      tip_cents:
+        type: integer
     required:
     - address
-    - amount
     - order_items
+    type: object
+  dto.DeleteCartItemReq:
+    properties:
+      item_id:
+        type: integer
+    required:
+    - item_id
+    type: object
+  dto.FavoriteItemRes:
+    properties:
+      category:
+        properties:
+          category_name:
+            type: string
+          id:
+            type: integer
+        type: object
+      category_id:
+        type: integer
+      default_variant_id:
+        type: integer
+      description:
+        type: string
+      favorite_id:
+        type: integer
+      id:
+        type: integer
+      img_path:
+        type: string
+      item_code:
+        type: string
+      name:
+        type: string
+      price_cents:
+        type: integer
+      product_id:
+        type: integer
+      title:
+        type: string
+      translations:
+        $ref: '#/definitions/entity.TranslationsMap'
+    type: object
+  dto.FavoriteListRes:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/dto.FavoriteItemRes'
+        type: array
+      total:
+        type: integer
+    type: object
+  dto.FavoriteReq:
+    properties:
+      product_id:
+        type: integer
+    required:
+    - product_id
     type: object
   dto.LoginUserReq:
     properties:
@@ -92,29 +250,256 @@ definitions:
     - password
     - username
     type: object
+  dto.LoginUserRes:
+    properties:
+      email:
+        type: string
+      id:
+        type: integer
+      is_guest:
+        type: boolean
+      username:
+        type: string
+    type: object
+  dto.ModifierGroupRes:
+    properties:
+      code:
+        type: string
+      id:
+        type: integer
+      max_select:
+        type: integer
+      min_select:
+        type: integer
+      options:
+        items:
+          $ref: '#/definitions/dto.ModifierOptionRes'
+        type: array
+      selection_type:
+        type: string
+      sort_order:
+        type: integer
+      title:
+        type: string
+      translations:
+        $ref: '#/definitions/entity.TranslationsMap'
+    type: object
+  dto.ModifierOptionRes:
+    properties:
+      code:
+        type: string
+      extra_price_cents:
+        type: integer
+      id:
+        type: integer
+      is_available:
+        type: boolean
+      name:
+        type: string
+      sort_order:
+        type: integer
+      translations:
+        $ref: '#/definitions/entity.TranslationsMap'
+    type: object
+  dto.OrderAddressRes:
+    properties:
+      address:
+        type: string
+      name:
+        type: string
+      phone:
+        type: string
+    type: object
+  dto.OrderItemRes:
+    properties:
+      base_price_cents:
+        type: integer
+      id:
+        type: integer
+      item_code:
+        type: string
+      modifiers_price_cents:
+        type: integer
+      product_id:
+        type: integer
+      product_name:
+        type: string
+      quantity:
+        type: integer
+      selected_modifiers:
+        items:
+          $ref: '#/definitions/entity.OrderModifierSnapshot'
+        type: array
+      special_instructions:
+        type: string
+      stock_deducted_qty:
+        type: integer
+      subtotal_cents:
+        type: integer
+      translations_snapshot:
+        $ref: '#/definitions/entity.TranslationsMap'
+      unit_price_cents:
+        type: integer
+      variant_id:
+        type: integer
+      variant_name:
+        type: string
+    type: object
+  dto.OrderQuoteReq:
+    properties:
+      fulfillment_mode:
+        type: string
+      is_delivery:
+        type: boolean
+      order_items:
+        items:
+          $ref: '#/definitions/dto.CreateOrderItemReq'
+        minItems: 1
+        type: array
+      scheduled_at:
+        type: string
+      service_type:
+        type: string
+      tip_cents:
+        type: integer
+    required:
+    - order_items
+    type: object
+  dto.OrderQuoteRes:
+    properties:
+      amount_to_delivery_minimum_cents:
+        type: integer
+      delivery_fee_cents:
+        type: integer
+      fulfillment_mode:
+        type: string
+      is_delivery:
+        type: boolean
+      meets_delivery_minimum:
+        type: boolean
+      min_delivery_subtotal_cents:
+        type: integer
+      scheduled_at:
+        type: string
+      service_type:
+        type: string
+      subtotal_cents:
+        type: integer
+      tax_cents:
+        type: integer
+      tip_cents:
+        type: integer
+      total_cents:
+        type: integer
+    type: object
+  dto.OrderRes:
+    properties:
+      address:
+        $ref: '#/definitions/dto.OrderAddressRes'
+      buyer_id:
+        type: integer
+      created_at:
+        type: string
+      delivery_fee_cents:
+        type: integer
+      fulfillment_mode:
+        type: string
+      id:
+        type: integer
+      is_delivery:
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/dto.OrderItemRes'
+        type: array
+      order_number:
+        type: string
+      remark:
+        type: string
+      scheduled_at:
+        type: string
+      service_type:
+        type: string
+      status:
+        type: integer
+      subtotal_cents:
+        type: integer
+      tax_cents:
+        type: integer
+      tip_cents:
+        type: integer
+      total_cents:
+        type: integer
+    type: object
   dto.ProductRes:
     properties:
+      badge:
+        type: string
+      default_price_cents:
+        type: integer
+      is_available:
+        type: boolean
+      is_featured:
+        type: boolean
+      is_spicy:
+        type: boolean
+      is_upsell:
+        type: boolean
+      item_code:
+        type: string
       product_category_id:
-        description: Category ID of the ProductID
         type: integer
       product_category_name:
-        description: Category Name of the ProductID
         type: string
       product_desc:
-        description: Description of the ProductID
         type: string
       product_id:
-        description: ID of the ProductID
         type: integer
       product_image:
-        description: Image URL of the ProductID
         type: string
       product_name:
-        description: Name of the ProductID
         type: string
-      product_price:
-        description: Price of the ProductID
-        type: number
+      sort_order:
+        type: integer
+      translations:
+        $ref: '#/definitions/entity.TranslationsMap'
+      variants:
+        items:
+          $ref: '#/definitions/dto.ProductVariantRes'
+        type: array
+    type: object
+  dto.ProductVariantRes:
+    properties:
+      description:
+        type: string
+      id:
+        type: integer
+      is_available:
+        type: boolean
+      is_default:
+        type: boolean
+      is_orderable:
+        type: boolean
+      modifier_groups:
+        items:
+          $ref: '#/definitions/dto.ModifierGroupRes'
+        type: array
+      name:
+        type: string
+      price_cents:
+        type: integer
+      schedule_key:
+        type: string
+      sku_code:
+        type: string
+      sort_order:
+        type: integer
+      stock:
+        type: integer
+      translations:
+        $ref: '#/definitions/entity.TranslationsMap'
+      unavailable_reason:
+        type: string
     type: object
   dto.RegisterUserReq:
     properties:
@@ -158,6 +543,149 @@ definitions:
     - old_password
     - username
     type: object
+  dto.UpdateCartItemReq:
+    properties:
+      item_id:
+        type: integer
+      quantity:
+        type: integer
+    required:
+    - item_id
+    - quantity
+    type: object
+  dto.UpgradeGuestReq:
+    properties:
+      email:
+        type: string
+      password:
+        maxLength: 20
+        minLength: 6
+        type: string
+      username:
+        maxLength: 20
+        minLength: 3
+        type: string
+    required:
+    - email
+    - password
+    - username
+    type: object
+  entity.CartModifierSelection:
+    properties:
+      group_id:
+        type: integer
+      option_id:
+        type: integer
+    type: object
+  entity.LocaleText:
+    properties:
+      description:
+        type: string
+      name:
+        type: string
+      title:
+        type: string
+    type: object
+  entity.OrderModifierSnapshot:
+    properties:
+      extra_price_cents:
+        type: integer
+      group_code:
+        type: string
+      group_id:
+        type: integer
+      group_title:
+        type: string
+      option_id:
+        type: integer
+      option_name:
+        type: string
+      translations:
+        $ref: '#/definitions/entity.TranslationsMap'
+    type: object
+  entity.TranslationsMap:
+    additionalProperties:
+      $ref: '#/definitions/entity.LocaleText'
+    type: object
+  service.CreatePaymentResult:
+    properties:
+      client_secret:
+        type: string
+      order_id:
+        type: integer
+      order_number:
+        type: string
+      total_cents:
+        type: integer
+    type: object
+  service.LunchWindowRes:
+    properties:
+      days:
+        items:
+          type: integer
+        type: array
+      end:
+        type: string
+      is_active_now:
+        type: boolean
+      label:
+        type: string
+      start:
+        type: string
+      timezone:
+        type: string
+    type: object
+  service.MinutesRange:
+    properties:
+      max:
+        type: integer
+      min:
+        type: integer
+    type: object
+  service.StoreHourRuleRes:
+    properties:
+      days:
+        items:
+          type: integer
+        type: array
+      end:
+        type: string
+      label:
+        type: string
+      start:
+        type: string
+    type: object
+  service.StoreInfo:
+    properties:
+      address:
+        type: string
+      delivery_eta_minutes:
+        $ref: '#/definitions/service.MinutesRange'
+      delivery_fee_cents:
+        type: integer
+      hours:
+        items:
+          $ref: '#/definitions/service.StoreHourRuleRes'
+        type: array
+      is_open:
+        type: boolean
+      lunch_window:
+        $ref: '#/definitions/service.LunchWindowRes'
+      min_delivery_subtotal_cents:
+        type: integer
+      name:
+        type: string
+      phone:
+        type: string
+      pickup_prep_minutes:
+        $ref: '#/definitions/service.MinutesRange'
+      server_time:
+        type: string
+      tax_rate:
+        type: number
+      timezone:
+        type: string
+    type: object
 externalDocs:
   description: OpenAPI
   url: https://swagger.io/resources/open-api/
@@ -172,64 +700,358 @@ info:
   title: Gin 3at
   version: "1.0"
 paths:
-  /categories:
-    get:
-      consumes:
-      - application/json
-      description: Get all Categories
+  /carts/clear:
+    post:
       produces:
       - application/json
       responses:
         "200":
-          description: List of categories
+          description: Cart cleared
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Clear cart
+      tags:
+      - carts
+  /carts/create:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Cart item details
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.AddCartItemReq'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Added cart item
+          schema:
+            $ref: '#/definitions/dto.CartItemRes'
+        "400":
+          description: Invalid request parameters
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Add item to cart
+      tags:
+      - carts
+  /carts/delete:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Delete cart item request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.DeleteCartItemReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Cart item deleted
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Invalid request parameters
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Delete cart item
+      tags:
+      - carts
+  /carts/list:
+    get:
+      parameters:
+      - description: Fulfillment mode (asap or schedule)
+        in: query
+        name: fulfillment_mode
+        type: string
+      - description: Scheduled time in RFC3339
+        in: query
+        name: scheduled_at
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Cart
+          schema:
+            $ref: '#/definitions/dto.CartRes'
+        "400":
+          description: Invalid scheduled_at format
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: List cart items
+      tags:
+      - carts
+  /carts/update:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Update cart item request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateCartItemReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Updated cart item
+          schema:
+            $ref: '#/definitions/dto.CartItemRes'
+        "400":
+          description: Invalid request parameters
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Update cart item quantity
+      tags:
+      - carts
+  /categories:
+    get:
+      parameters:
+      - description: Language code (e.g. zh)
+        in: query
+        name: lang
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Category list
           schema:
             items:
-              $ref: '#/definitions/dto.CategroyRes'
+              $ref: '#/definitions/dto.CategoryRes'
             type: array
         "500":
           description: Failed to retrieve categories
           schema:
-            $ref: '#/definitions/dto.APIResponse'
-      summary: Get All GetAllCategories
+            additionalProperties:
+              type: string
+            type: object
+      summary: List categories
       tags:
-      - Category
-  /categories/{category_id}:
+      - categories
+  /categories/{id}:
     get:
-      consumes:
-      - application/json
-      description: Get a category by its Is
       parameters:
       - description: Category ID
         in: path
-        name: category_id
+        name: id
         required: true
         type: integer
+      - description: Language code (e.g. zh)
+        in: query
+        name: lang
+        type: string
       produces:
       - application/json
       responses:
         "200":
-          description: Category retrieved successfully
+          description: Category
           schema:
-            $ref: '#/definitions/dto.CategroyRes'
+            $ref: '#/definitions/dto.CategoryRes'
         "400":
           description: Invalid request parameters
           schema:
-            $ref: '#/definitions/dto.APIResponse'
+            additionalProperties:
+              type: string
+            type: object
         "404":
           description: Category not found
           schema:
-            $ref: '#/definitions/dto.APIResponse'
-        "500":
-          description: Internal server error
-          schema:
-            $ref: '#/definitions/dto.APIResponse'
-      summary: Get Category by Is
+            additionalProperties: true
+            type: object
+      summary: Get category by ID
       tags:
-      - Category
-  /orders:
+      - categories
+  /category/list:
+    get:
+      parameters:
+      - description: Language code (e.g. zh)
+        in: query
+        name: lang
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Category list
+          schema:
+            items:
+              $ref: '#/definitions/dto.CategoryRes'
+            type: array
+        "500":
+          description: Failed to retrieve categories
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: List categories
+      tags:
+      - categories
+  /favorites/create:
     post:
       consumes:
       - application/json
+      parameters:
+      - description: Favorite request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.FavoriteReq'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Added favorite
+          schema:
+            $ref: '#/definitions/dto.FavoriteItemRes'
+        "400":
+          description: Invalid request parameters
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Add favorite
+      tags:
+      - favorites
+  /favorites/delete:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Favorite request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.FavoriteReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Favorite deleted
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Invalid request parameters
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Remove favorite
+      tags:
+      - favorites
+  /favorites/list:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Favorite list
+          schema:
+            $ref: '#/definitions/dto.FavoriteListRes'
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: List favorites
+      tags:
+      - favorites
+  /orders:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Order list
+          schema:
+            items:
+              $ref: '#/definitions/dto.OrderRes'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Failed to retrieve orders
+          schema:
+            $ref: '#/definitions/dto.APIResponse'
+      summary: List current user's orders
+      tags:
+      - orders
+    post:
+      consumes:
+      - application/json
+      description: Create an order with server-side price, schedule, modifier, and
+        stock validation
       parameters:
       - description: Order details
         in: body
@@ -248,151 +1070,312 @@ paths:
           description: Invalid request parameters
           schema:
             $ref: '#/definitions/dto.APIResponse'
-        "500":
-          description: Inyernal server error
+        "401":
+          description: Unauthorized
           schema:
-            $ref: '#/definitions/dto.APIResponse'
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
       summary: Create a new order
       tags:
       - orders
-  /products:
+  /orders/{id}:
     get:
-      consumes:
-      - application/json
-      description: Get all Products
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: List of products
-          schema:
-            items:
-              $ref: '#/definitions/dto.ProductRes'
-            type: array
-        "500":
-          description: Failed to retrieve products
-          schema:
-            $ref: '#/definitions/dto.APIResponse'
-      summary: Get All Products
-      tags:
-      - Product
-  /products/{product_id}:
-    get:
-      consumes:
-      - application/json
-      description: Get a product by its IsDefault
       parameters:
-      - description: Product ID
+      - description: Order ID
         in: path
-        name: product_id
+        name: id
         required: true
         type: integer
       produces:
       - application/json
       responses:
         "200":
-          description: Product retrieved successfully
+          description: Order details
+          schema:
+            $ref: '#/definitions/dto.OrderRes'
+        "400":
+          description: Invalid order ID
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Order not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Get order details
+      tags:
+      - orders
+  /orders/quote:
+    post:
+      consumes:
+      - application/json
+      description: Calculate server-side subtotal, tax, delivery fee, tip, and delivery
+        minimum check
+      parameters:
+      - description: Order quote request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.OrderQuoteReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Order quote
+          schema:
+            $ref: '#/definitions/dto.OrderQuoteRes'
+        "400":
+          description: Invalid request parameters
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Quote order totals
+      tags:
+      - orders
+  /payments/{id}/cancel:
+    post:
+      parameters:
+      - description: Order ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Order payment canceled
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Invalid order ID
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Cancel order payment
+      tags:
+      - payments
+  /payments/{id}/sync:
+    post:
+      parameters:
+      - description: Order ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Order payment synced
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Invalid order ID
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Sync order payment status
+      tags:
+      - payments
+  /payments/create-intent:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Order details
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateOrderReq'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created PaymentIntent
+          schema:
+            $ref: '#/definitions/service.CreatePaymentResult'
+        "400":
+          description: Invalid request parameters
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "503":
+          description: Payment gateway not configured
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Create Stripe PaymentIntent
+      tags:
+      - payments
+  /product/list:
+    get:
+      parameters:
+      - description: Filter by category ID
+        in: query
+        name: category_id
+        type: integer
+      - description: Language code (e.g. zh)
+        in: query
+        name: lang
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Product list
+          schema:
+            items:
+              $ref: '#/definitions/dto.ProductRes'
+            type: array
+        "400":
+          description: Invalid category_id
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Failed to retrieve products
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: List products
+      tags:
+      - products
+  /products:
+    get:
+      parameters:
+      - description: Filter by category ID
+        in: query
+        name: category_id
+        type: integer
+      - description: Language code (e.g. zh)
+        in: query
+        name: lang
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Product list
+          schema:
+            items:
+              $ref: '#/definitions/dto.ProductRes'
+            type: array
+        "400":
+          description: Invalid category_id
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Failed to retrieve products
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: List products
+      tags:
+      - products
+  /products/{id}:
+    get:
+      parameters:
+      - description: Product ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Language code (e.g. zh)
+        in: query
+        name: lang
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Product
           schema:
             $ref: '#/definitions/dto.ProductRes'
         "400":
           description: Invalid request parameters
           schema:
-            $ref: '#/definitions/dto.APIResponse'
+            additionalProperties:
+              type: string
+            type: object
         "404":
           description: Product not found
           schema:
-            $ref: '#/definitions/dto.APIResponse'
-        "500":
-          description: Internal server error
-          schema:
-            $ref: '#/definitions/dto.APIResponse'
-      summary: Get Product by Is
+            additionalProperties:
+              type: string
+            type: object
+      summary: Get product by ID
       tags:
-      - Product
-  /user/login:
-    post:
-      consumes:
-      - application/json
-      description: Login a user with username and Password
-      parameters:
-      - description: User login details
-        in: body
-        name: user
-        required: true
-        schema:
-          $ref: '#/definitions/dto.LoginUserReq'
+      - products
+  /store/info:
+    get:
       produces:
       - application/json
       responses:
         "200":
-          description: User logged in successfully
+          description: Store info
           schema:
-            $ref: '#/definitions/dto.APIResponse'
-        "400":
-          description: Invalid request parameters
-          schema:
-            $ref: '#/definitions/dto.APIResponse'
+            $ref: '#/definitions/service.StoreInfo'
         "500":
-          description: Failed to login user
+          description: Failed to retrieve store info
           schema:
-            $ref: '#/definitions/dto.APIResponse'
-      summary: Login a user
+            additionalProperties:
+              type: string
+            type: object
+      summary: Get store info
       tags:
-      - user
-  /user/logout:
-    post:
-      consumes:
-      - application/json
-      description: Logout a user by clearing their session
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: User logged out successfully
-          schema:
-            $ref: '#/definitions/dto.APIResponse'
-        "400":
-          description: User not found
-          schema:
-            $ref: '#/definitions/dto.APIResponse'
-        "500":
-          description: Failed to logout user
-          schema:
-            $ref: '#/definitions/dto.APIResponse'
-      summary: Logout a user
-      tags:
-      - user
-  /user/register:
-    post:
-      consumes:
-      - application/json
-      description: Register a new user with username, password, and email
-      parameters:
-      - description: User registration details
-        in: body
-        name: user
-        required: true
-        schema:
-          $ref: '#/definitions/dto.RegisterUserReq'
-      produces:
-      - application/json
-      responses:
-        "201":
-          description: User registered successfully
-          schema:
-            $ref: '#/definitions/dto.APIResponse'
-        "400":
-          description: Invalid request parameters
-          schema:
-            $ref: '#/definitions/dto.APIResponse'
-        "500":
-          description: Failed to register user
-          schema:
-            $ref: '#/definitions/dto.APIResponse'
-      summary: Register a new user
-      tags:
-      - user
-  /user/reset-password:
+      - store
+  /user/reset_password:
     post:
       consumes:
       - application/json
@@ -422,6 +1405,202 @@ paths:
       summary: Reset user Password
       tags:
       - user
+  /users/guest:
+    post:
+      description: Create a guest user and store Cookie Session for guest checkout
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Session active
+          schema:
+            additionalProperties: true
+            type: object
+        "201":
+          description: Guest session created
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Failed to create guest session
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Create or resume guest session
+      tags:
+      - user
+  /users/guest/upgrade:
+    post:
+      consumes:
+      - application/json
+      description: Bind username, email, and password to the current guest session
+      parameters:
+      - description: Upgrade guest details
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpgradeGuestReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Account upgraded successfully
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Invalid request parameters
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: User already exists
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Upgrade guest account
+      tags:
+      - user
+  /users/login:
+    post:
+      consumes:
+      - application/json
+      description: Login a user with username and Password
+      parameters:
+      - description: User login details
+        in: body
+        name: user
+        required: true
+        schema:
+          $ref: '#/definitions/dto.LoginUserReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: User logged in successfully
+          schema:
+            $ref: '#/definitions/dto.APIResponse'
+        "400":
+          description: Invalid request parameters
+          schema:
+            $ref: '#/definitions/dto.APIResponse'
+        "500":
+          description: Failed to login user
+          schema:
+            $ref: '#/definitions/dto.APIResponse'
+      summary: Login a user
+      tags:
+      - user
+  /users/logout:
+    get:
+      consumes:
+      - application/json
+      description: Logout a user by clearing their session
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: User logged out successfully
+          schema:
+            $ref: '#/definitions/dto.APIResponse'
+        "400":
+          description: User not found
+          schema:
+            $ref: '#/definitions/dto.APIResponse'
+        "500":
+          description: Failed to logout user
+          schema:
+            $ref: '#/definitions/dto.APIResponse'
+      summary: Logout a user
+      tags:
+      - user
+  /users/me:
+    get:
+      description: Return the current authenticated or guest user from Cookie Session
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Current user
+          schema:
+            $ref: '#/definitions/dto.LoginUserRes'
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Get current session user
+      tags:
+      - user
+  /users/register:
+    post:
+      consumes:
+      - application/json
+      description: Register a new user with username, password, and email
+      parameters:
+      - description: User registration details
+        in: body
+        name: user
+        required: true
+        schema:
+          $ref: '#/definitions/dto.RegisterUserReq'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: User registered successfully
+          schema:
+            $ref: '#/definitions/dto.APIResponse'
+        "400":
+          description: Invalid request parameters
+          schema:
+            $ref: '#/definitions/dto.APIResponse'
+        "500":
+          description: Failed to register user
+          schema:
+            $ref: '#/definitions/dto.APIResponse'
+      summary: Register a new user
+      tags:
+      - user
+  /webhooks/stripe:
+    post:
+      consumes:
+      - application/json
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Webhook received
+          schema:
+            additionalProperties:
+              type: boolean
+            type: object
+        "400":
+          description: Invalid signature or payload
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "503":
+          description: Payment gateway not configured
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Stripe webhook callback
+      tags:
+      - payments
 securityDefinitions:
   BasicAuth:
     type: basic

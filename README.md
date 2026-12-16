@@ -4,6 +4,16 @@
 
 ## 快速开始
 
+### 一键启动本地全栈
+
+仓库根目录提供 [`Makefile`](Makefile) 与 [`scripts/dev.sh`](scripts/dev.sh)：
+
+```bash
+make dev          # 同时启动后端与前端开发服务器
+make dev-seed     # 自动建表、写入内置 Demo 菜单数据（表为空时）并启动前后端
+make stripe-listen # 转发 Stripe 测试 Webhook 到本地后端
+```
+
 ### 前端
 
 ```bash
@@ -13,24 +23,46 @@ cp .env.example .env
 npm run dev
 ```
 
-默认开发服务器为 `http://localhost:5173`。Vite 会把 `/api` 请求代理到 `http://127.0.0.1:8080`。
+默认开发服务器为 `http://localhost:5173`。Vite 会把 `/api` 请求代理到 `http://127.0.0.1:8080`（可通过 `VITE_API_PROXY_TARGET` 覆盖）。
 
 ### 后端
 
 ```bash
 cd backend
-cp .env.example .env   # 配置 MySQL、Redis 和 APP_SECRET
+cp .env.example .env   # 配置 MySQL、Redis、APP_SECRET、Stripe 与门店参数
 go mod download
 go test ./...
 go run ./cmd/db
 go run ./cmd/server
 ```
 
-后端默认监听 `http://127.0.0.1:8080`。首次启动或模型变更后先执行 `go run ./cmd/db` 初始化表结构，再执行 `go run ./cmd/server`；如需在启动时自动建表并写入内置测试数据（表为空时），可使用 `go run ./cmd/server --seed`、设置 `APP_SEED_DATA=true`，或在根目录运行 `make dev-seed` / `make backend-dev-seed`。
+后端默认监听 `http://127.0.0.1:8080`。首次启动或模型变更后先执行 `go run ./cmd/db` 初始化表结构，再执行 `go run ./cmd/server`；如需在启动时自动建表并写入内置 3AT Bistro 演示菜单（表为空时），可使用 `go run ./cmd/server --seed`、设置 `APP_SEED_DATA=true`，或在根目录运行 `make dev-seed` / `make backend-dev-seed`。
 
-也可在仓库根目录通过 [`Makefile`](Makefile) 执行常用命令（如 `make dev`、`make dev-seed`、`make frontend-dev`、`make frontend-test`、`make backend-dev`）。
+如需从 Excel 菜单表导入完整商品目录，可运行菜单导入 CLI：
+
+```bash
+cd backend
+go run ./cmd/importmenu --file /path/to/menu_catalog.xlsx [--image-map images.json] [--reset]
+```
 
 ## 可用命令
+
+根目录 `Makefile` 常用目标：
+
+| 命令 | 作用 |
+| --- | --- |
+| `make dev` | 启动前后端本地开发服务 |
+| `make dev-seed` | 启动前后端并在空表时初始化演示数据 |
+| `make stripe-listen` | 通过 Stripe CLI 转发支付 Webhook 到 `/api/v1/webhooks/stripe` |
+| `make frontend-dev` | 仅启动前端 Vite 开发服务器 |
+| `make frontend-test` | 运行前端单元测试 |
+| `make frontend-typecheck` | 运行前端 TypeScript 类型检查 |
+| `make frontend-build` | 构建前端生产产物到 `frontend/build/` |
+| `make backend-dev` | 仅启动后端 Gin 服务 |
+| `make backend-dev-seed` | 启动后端并自动迁移及写入演示数据 |
+| `make backend-db` | 执行数据库迁移 |
+| `make backend-test` | 在独立测试库（默认 `MYSQL_TEST_DB=test_unit`）执行后端测试 |
+| `make backend-build` | 编译后端全部包 |
 
 前端命令（在 `frontend/` 下执行，或使用 `npm --prefix frontend ...`）：
 
@@ -45,36 +77,45 @@ go run ./cmd/server
 
 ## 环境变量
 
-请将前端本地配置写入 `frontend/.env`，不要提交真实密钥：
+前端本地配置写入 `frontend/.env`，不要提交真实密钥（完整模板见 [`frontend/.env.example`](frontend/.env.example)）：
 
 - `VITE_GOOGLE_MAPS_API_KEY`：结账页地址自动补全所需的 Google Maps Key。
 - `VITE_STRIPE_PUB_KEY`：Stripe 公钥。
 
-完整模板见 [`frontend/.env.example`](frontend/.env.example)。接口和 Context 的约定见 [`docs/UI_INTERFACE_SPEC.md`](docs/UI_INTERFACE_SPEC.md)。
+后端本地配置写入 `backend/.env`（完整模板见 [`backend/.env.example`](backend/.env.example)），包含 MySQL（含隔离测试库 `MYSQL_TEST_DB`）、Redis、`APP_SECRET`、`APP_SEED_DATA`、Stripe 密钥与 Webhook Secret，以及门店级参数（`STORE_NAME`、`STORE_ADDRESS`、`STORE_PHONE`、`STORE_TIMEZONE`、`TAX_RATE`、`DELIVERY_FEE_CENTS`、`MIN_DELIVERY_SUBTOTAL_CENTS`）。
 
 ## 目录结构
 
 ```text
 3at/
-├── frontend/                 React + TypeScript + Vite 前端工程
-│   ├── public/               静态公共资源
+├── frontend/                 React + TypeScript + Vite + Tailwind CSS 前端工程
+│   ├── public/               静态公共资源与 Demo 菜品 SVG
 │   └── src/
-│       ├── api/              后端 API 客户端与请求封装
+│       ├── api/              后端 API 客户端与模块封装
 │       ├── assets/           图片与 SVG 等静态资源
-│       ├── components/       布局、导航、路由守卫与可复用业务组件
-│       ├── contexts/         用户、商品、购物车、收藏夹全局状态
+│       ├── components/       菜单页、购物车抽屉、地址、支付、布局与通用组件
+│       ├── contexts/         用户、商品、购物车/履约、收藏夹全局状态
+│       ├── copy/             前端文案常量
 │       ├── pages/            按路由划分的页面组件
-│       ├── types/            前端 TypeScript 类型定义
+│       ├── types/            前端 TypeScript API 类型定义
+│       ├── utils/            金额格式化、菜单规则、预约时段、电话与图片兜底工具
 │       ├── App.tsx           路由及 Context Provider 组合
 │       └── index.tsx         应用入口与全局样式
 ├── backend/                  Gin + GORM 后端服务、模型与路由
-│   ├── cmd/                  CLI 入口（server / db）
-│   ├── docs/                 后端架构与 Swagger 文档
-│   └── internal/             领域模型、DAO、Service、Handler、Router
-├── docs/                     项目级规范与整改文档
+│   ├── cmd/                  CLI 入口（server / db / importmenu）
+│   ├── docs/                 后端架构图与 Swagger 文档
+│   └── internal/             模型、领域层、DAO、Service、Handler、Importer、Seed、Router
+├── docs/                     项目级接口规范、数据模型设计与整改记录
+├── scripts/                  本地全栈一键启动脚本（dev.sh）
 └── Makefile                  根目录快捷命令
 ```
 
-## 后端说明
+## 后端与接口说明
 
-当前前端通过 Vite 代理访问仓库内的 [`backend/`](backend/)。用户、商品、分类、Session 校验、购物车、收藏夹和订单查询/创建接口已经按统一契约接入；请求统一通过 [`frontend/src/api/`](frontend/src/api/) 和 Cookie Session 处理，订单金额已由服务端按真实商品价格和库存重新计算。前端代理地址保持 `/api` → `http://127.0.0.1:8080`，支付服务代理保持 `/create-payment-intent` → `http://localhost:4242`。
+当前前端通过 Vite 代理访问仓库内的 [`backend/`](backend/)（`/api` → `http://127.0.0.1:8080`）。
+
+- 认证与访客：基于 Cookie Session，支持正式账号注册/登录/登出、访客静默建会话下单，以及访客账号升级并合并购物车/订单。
+- 商品目录与履约：支持 SPU/SKU（规格）与修饰项（Modifiers）、门店营业时间与午市时段判定、`[Pickup | Delivery] × [ASAP | Schedule]` 履约模式及服务端统一定价试算（`/api/v1/orders/quote`）。
+- 订单与在线支付：订单金额、税费、配送费、起送价、库存扣减与购物车清理均由后端在数据库事务内按美分整数计算；在线支付已集成到 Go 后端（`/api/v1/payments/create-intent`、`/:id/cancel`、`/:id/sync` 与 `/api/v1/webhooks/stripe`）。
+
+详细的前后端接口与 Context 约定见 [`docs/UI_INTERFACE_SPEC.md`](docs/UI_INTERFACE_SPEC.md)，商品与交易数据模型见 [`docs/PRODUCT_DATA_MODEL_DESIGN.md`](docs/PRODUCT_DATA_MODEL_DESIGN.md)，后端模块说明见 [`backend/README.md`](backend/README.md)。

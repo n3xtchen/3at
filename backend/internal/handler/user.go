@@ -31,7 +31,7 @@ func NewUserHandler(userService service.UserService) *UserHandler {
 // @Success 201 {object} dto.APIResponse "User registered successfully"
 // @Failure 400 {object} dto.APIResponse "Invalid request parameters"
 // @Failure 500 {object} dto.APIResponse "Failed to register user"
-// @Router /user/register [post]
+// @Router /users/register [post]
 func (user *UserHandler) RegisterUser(c *gin.Context) {
 	var userReq dto.RegisterUserReq
 	if err := c.ShouldBindJSON(&userReq); err != nil {
@@ -58,7 +58,7 @@ func (user *UserHandler) RegisterUser(c *gin.Context) {
 // @Success 200 {object} dto.APIResponse "User logged in successfully"
 // @Failure 400 {object} dto.APIResponse "Invalid request parameters"
 // @Failure 500 {object} dto.APIResponse "Failed to login user"
-// @Router /user/login [post]
+// @Router /users/login [post]
 func (user *UserHandler) LoginUser(c *gin.Context) {
 	var loginReq dto.LoginUserReq
 	if err := c.ShouldBindJSON(&loginReq); err != nil {
@@ -94,6 +94,13 @@ func (user *UserHandler) LoginUser(c *gin.Context) {
 }
 
 // CurrentUser returns the user associated with the current Cookie Session.
+// @Summary Get current session user
+// @Description Return the current authenticated or guest user from Cookie Session
+// @Tags user
+// @Produce json
+// @Success 200 {object} dto.LoginUserRes "Current user"
+// @Failure 401 {object} map[string]string "Unauthorized"
+// @Router /users/me [get]
 func (user *UserHandler) CurrentUser(c *gin.Context) {
 	userID, ok := sessions.Default(c).Get("userID").(int)
 	if !ok {
@@ -119,7 +126,7 @@ func (user *UserHandler) CurrentUser(c *gin.Context) {
 // @Success 200 {object} dto.APIResponse "User logged out successfully"
 // @Failure 400 {object} dto.APIResponse "User not found"
 // @Failure 500 {object} dto.APIResponse "Failed to logout user"
-// @Router /user/logout [post]
+// @Router /users/logout [get]
 func (user *UserHandler) LogoutUser(c *gin.Context) {
 	session := sessions.Default(c)
 	userID := session.Get("userID")
@@ -139,6 +146,14 @@ func (user *UserHandler) LogoutUser(c *gin.Context) {
 }
 
 // CreateGuest initializes or returns the current guest session.
+// @Summary Create or resume guest session
+// @Description Create a guest user and store Cookie Session for guest checkout
+// @Tags user
+// @Produce json
+// @Success 200 {object} map[string]interface{} "Session active"
+// @Success 201 {object} map[string]interface{} "Guest session created"
+// @Failure 500 {object} map[string]string "Failed to create guest session"
+// @Router /users/guest [post]
 func (user *UserHandler) CreateGuest(c *gin.Context) {
 	session := sessions.Default(c)
 	if existingID, ok := session.Get("userID").(int); ok && existingID > 0 {
@@ -165,6 +180,17 @@ func (user *UserHandler) CreateGuest(c *gin.Context) {
 }
 
 // UpgradeGuest converts the current guest account into a registered user account.
+// @Summary Upgrade guest account
+// @Description Bind username, email, and password to the current guest session
+// @Tags user
+// @Accept json
+// @Produce json
+// @Param request body dto.UpgradeGuestReq true "Upgrade guest details"
+// @Success 200 {object} map[string]interface{} "Account upgraded successfully"
+// @Failure 400 {object} map[string]string "Invalid request parameters"
+// @Failure 401 {object} map[string]string "Unauthorized"
+// @Failure 409 {object} map[string]string "User already exists"
+// @Router /users/guest/upgrade [post]
 func (user *UserHandler) UpgradeGuest(c *gin.Context) {
 	userIDValue, ok := c.Get("userID")
 	if !ok {
@@ -219,7 +245,7 @@ func (user *UserHandler) UpgradeGuest(c *gin.Context) {
 // @Success 200 {object} dto.APIResponse "Password reset successfully"
 // @Failure 400 {object} dto.APIResponse "Invalid request parameters"
 // @Failure 500 {object} dto.APIResponse "Failed to reset password"
-// @Router /user/reset-password [post]
+// @Router /user/reset_password [post]
 func (user *UserHandler) ResetPassword(c *gin.Context) {
 	userIDValue, ok := c.Get("userID")
 	if !ok {

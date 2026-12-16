@@ -20,9 +20,39 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
-        "/categories": {
-            "get": {
-                "description": "Get all Categories",
+        "/carts/clear": {
+            "post": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "carts"
+                ],
+                "summary": "Clear cart",
+                "responses": {
+                    "200": {
+                        "description": "Cart cleared",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/carts/create": {
+            "post": {
                 "consumes": [
                     "application/json"
                 ],
@@ -30,31 +60,334 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "Category"
+                    "carts"
                 ],
-                "summary": "Get All GetAllCategories",
+                "summary": "Add item to cart",
+                "parameters": [
+                    {
+                        "description": "Cart item details",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.AddCartItemReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Added cart item",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CartItemRes"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request parameters",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/carts/delete": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "carts"
+                ],
+                "summary": "Delete cart item",
+                "parameters": [
+                    {
+                        "description": "Delete cart item request",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.DeleteCartItemReq"
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
-                        "description": "List of categories",
+                        "description": "Cart item deleted",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request parameters",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/carts/list": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "carts"
+                ],
+                "summary": "List cart items",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Fulfillment mode (asap or schedule)",
+                        "name": "fulfillment_mode",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Scheduled time in RFC3339",
+                        "name": "scheduled_at",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Cart",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CartRes"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid scheduled_at format",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/carts/update": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "carts"
+                ],
+                "summary": "Update cart item quantity",
+                "parameters": [
+                    {
+                        "description": "Update cart item request",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.UpdateCartItemReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Updated cart item",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CartItemRes"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request parameters",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/categories": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "categories"
+                ],
+                "summary": "List categories",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Language code (e.g. zh)",
+                        "name": "lang",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Category list",
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/dto.CategroyRes"
+                                "$ref": "#/definitions/dto.CategoryRes"
                             }
                         }
                     },
                     "500": {
                         "description": "Failed to retrieve categories",
                         "schema": {
-                            "$ref": "#/definitions/dto.APIResponse"
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     }
                 }
             }
         },
-        "/categories/{category_id}": {
+        "/categories/{id}": {
             "get": {
-                "description": "Get a category by its Is",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "categories"
+                ],
+                "summary": "Get category by ID",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Category ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Language code (e.g. zh)",
+                        "name": "lang",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Category",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CategoryRes"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request parameters",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Category not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/category/list": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "categories"
+                ],
+                "summary": "List categories",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Language code (e.g. zh)",
+                        "name": "lang",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Category list",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/dto.CategoryRes"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to retrieve categories",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/favorites/create": {
+            "post": {
                 "consumes": [
                     "application/json"
                 ],
@@ -62,48 +395,168 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "Category"
+                    "favorites"
                 ],
-                "summary": "Get Category by Is",
+                "summary": "Add favorite",
                 "parameters": [
                     {
-                        "type": "integer",
-                        "description": "Category ID",
-                        "name": "category_id",
-                        "in": "path",
-                        "required": true
+                        "description": "Favorite request",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.FavoriteReq"
+                        }
                     }
                 ],
                 "responses": {
-                    "200": {
-                        "description": "Category retrieved successfully",
+                    "201": {
+                        "description": "Added favorite",
                         "schema": {
-                            "$ref": "#/definitions/dto.CategroyRes"
+                            "$ref": "#/definitions/dto.FavoriteItemRes"
                         }
                     },
                     "400": {
                         "description": "Invalid request parameters",
                         "schema": {
-                            "$ref": "#/definitions/dto.APIResponse"
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     },
-                    "404": {
-                        "description": "Category not found",
+                    "401": {
+                        "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/dto.APIResponse"
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/favorites/delete": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "favorites"
+                ],
+                "summary": "Remove favorite",
+                "parameters": [
+                    {
+                        "description": "Favorite request",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.FavoriteReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Favorite deleted",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     },
-                    "500": {
-                        "description": "Internal server error",
+                    "400": {
+                        "description": "Invalid request parameters",
                         "schema": {
-                            "$ref": "#/definitions/dto.APIResponse"
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/favorites/list": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "favorites"
+                ],
+                "summary": "List favorites",
+                "responses": {
+                    "200": {
+                        "description": "Favorite list",
+                        "schema": {
+                            "$ref": "#/definitions/dto.FavoriteListRes"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     }
                 }
             }
         },
         "/orders": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "orders"
+                ],
+                "summary": "List current user's orders",
+                "responses": {
+                    "200": {
+                        "description": "Order list",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/dto.OrderRes"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to retrieve orders",
+                        "schema": {
+                            "$ref": "#/definitions/dto.APIResponse"
+                        }
+                    }
+                }
+            },
             "post": {
+                "description": "Create an order with server-side price, schedule, modifier, and stock validation",
                 "consumes": [
                     "application/json"
                 ],
@@ -138,18 +591,30 @@ const docTemplate = `{
                             "$ref": "#/definitions/dto.APIResponse"
                         }
                     },
-                    "500": {
-                        "description": "Inyernal server error",
+                    "401": {
+                        "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/dto.APIResponse"
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     }
                 }
             }
         },
-        "/products": {
-            "get": {
-                "description": "Get all Products",
+        "/orders/quote": {
+            "post": {
+                "description": "Calculate server-side subtotal, tax, delivery fee, tip, and delivery minimum check",
                 "consumes": [
                     "application/json"
                 ],
@@ -157,12 +622,278 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "Product"
+                    "orders"
                 ],
-                "summary": "Get All Products",
+                "summary": "Quote order totals",
+                "parameters": [
+                    {
+                        "description": "Order quote request",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.OrderQuoteReq"
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
-                        "description": "List of products",
+                        "description": "Order quote",
+                        "schema": {
+                            "$ref": "#/definitions/dto.OrderQuoteRes"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request parameters",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/orders/{id}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "orders"
+                ],
+                "summary": "Get order details",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Order ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Order details",
+                        "schema": {
+                            "$ref": "#/definitions/dto.OrderRes"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid order ID",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Order not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/payments/create-intent": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "payments"
+                ],
+                "summary": "Create Stripe PaymentIntent",
+                "parameters": [
+                    {
+                        "description": "Order details",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.CreateOrderReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created PaymentIntent",
+                        "schema": {
+                            "$ref": "#/definitions/service.CreatePaymentResult"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request parameters",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Payment gateway not configured",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/payments/{id}/cancel": {
+            "post": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "payments"
+                ],
+                "summary": "Cancel order payment",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Order ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Order payment canceled",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid order ID",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/payments/{id}/sync": {
+            "post": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "payments"
+                ],
+                "summary": "Sync order payment status",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Order ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Order payment synced",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid order ID",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/product/list": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "products"
+                ],
+                "summary": "List products",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Filter by category ID",
+                        "name": "category_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Language code (e.g. zh)",
+                        "name": "lang",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Product list",
                         "schema": {
                             "type": "array",
                             "items": {
@@ -170,18 +901,164 @@ const docTemplate = `{
                             }
                         }
                     },
+                    "400": {
+                        "description": "Invalid category_id",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
                     "500": {
                         "description": "Failed to retrieve products",
                         "schema": {
-                            "$ref": "#/definitions/dto.APIResponse"
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     }
                 }
             }
         },
-        "/products/{product_id}": {
+        "/products": {
             "get": {
-                "description": "Get a product by its IsDefault",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "products"
+                ],
+                "summary": "List products",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Filter by category ID",
+                        "name": "category_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Language code (e.g. zh)",
+                        "name": "lang",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Product list",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/dto.ProductRes"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid category_id",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to retrieve products",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/products/{id}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "products"
+                ],
+                "summary": "Get product by ID",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Product ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Language code (e.g. zh)",
+                        "name": "lang",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Product",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ProductRes"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request parameters",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Product not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/store/info": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "store"
+                ],
+                "summary": "Get store info",
+                "responses": {
+                    "200": {
+                        "description": "Store info",
+                        "schema": {
+                            "$ref": "#/definitions/service.StoreInfo"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to retrieve store info",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/user/reset_password": {
+            "post": {
+                "description": "Reset user password with username and new Password",
                 "consumes": [
                     "application/json"
                 ],
@@ -189,23 +1066,25 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "Product"
+                    "user"
                 ],
-                "summary": "Get Product by Is",
+                "summary": "Reset user Password",
                 "parameters": [
                     {
-                        "type": "integer",
-                        "description": "Product ID",
-                        "name": "product_id",
-                        "in": "path",
-                        "required": true
+                        "description": "User password reset details",
+                        "name": "user",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.ResetPasswordReq"
+                        }
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "Product retrieved successfully",
+                        "description": "Password reset successfully",
                         "schema": {
-                            "$ref": "#/definitions/dto.ProductRes"
+                            "$ref": "#/definitions/dto.APIResponse"
                         }
                     },
                     "400": {
@@ -214,14 +1093,8 @@ const docTemplate = `{
                             "$ref": "#/definitions/dto.APIResponse"
                         }
                     },
-                    "404": {
-                        "description": "Product not found",
-                        "schema": {
-                            "$ref": "#/definitions/dto.APIResponse"
-                        }
-                    },
                     "500": {
-                        "description": "Internal server error",
+                        "description": "Failed to reset password",
                         "schema": {
                             "$ref": "#/definitions/dto.APIResponse"
                         }
@@ -229,7 +1102,106 @@ const docTemplate = `{
                 }
             }
         },
-        "/user/login": {
+        "/users/guest": {
+            "post": {
+                "description": "Create a guest user and store Cookie Session for guest checkout",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "user"
+                ],
+                "summary": "Create or resume guest session",
+                "responses": {
+                    "200": {
+                        "description": "Session active",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "201": {
+                        "description": "Guest session created",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to create guest session",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/users/guest/upgrade": {
+            "post": {
+                "description": "Bind username, email, and password to the current guest session",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "user"
+                ],
+                "summary": "Upgrade guest account",
+                "parameters": [
+                    {
+                        "description": "Upgrade guest details",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.UpgradeGuestReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Account upgraded successfully",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request parameters",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "User already exists",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/users/login": {
             "post": {
                 "description": "Login a user with username and Password",
                 "consumes": [
@@ -275,8 +1247,8 @@ const docTemplate = `{
                 }
             }
         },
-        "/user/logout": {
-            "post": {
+        "/users/logout": {
+            "get": {
                 "description": "Logout a user by clearing their session",
                 "consumes": [
                     "application/json"
@@ -310,7 +1282,36 @@ const docTemplate = `{
                 }
             }
         },
-        "/user/register": {
+        "/users/me": {
+            "get": {
+                "description": "Return the current authenticated or guest user from Cookie Session",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "user"
+                ],
+                "summary": "Get current session user",
+                "responses": {
+                    "200": {
+                        "description": "Current user",
+                        "schema": {
+                            "$ref": "#/definitions/dto.LoginUserRes"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/users/register": {
             "post": {
                 "description": "Register a new user with username, password, and email",
                 "consumes": [
@@ -356,9 +1357,8 @@ const docTemplate = `{
                 }
             }
         },
-        "/user/reset-password": {
+        "/webhooks/stripe": {
             "post": {
-                "description": "Reset user password with username and new Password",
                 "consumes": [
                     "application/json"
                 ],
@@ -366,37 +1366,35 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "user"
+                    "payments"
                 ],
-                "summary": "Reset user Password",
-                "parameters": [
-                    {
-                        "description": "User password reset details",
-                        "name": "user",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/dto.ResetPasswordReq"
-                        }
-                    }
-                ],
+                "summary": "Stripe webhook callback",
                 "responses": {
                     "200": {
-                        "description": "Password reset successfully",
+                        "description": "Webhook received",
                         "schema": {
-                            "$ref": "#/definitions/dto.APIResponse"
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "boolean"
+                            }
                         }
                     },
                     "400": {
-                        "description": "Invalid request parameters",
+                        "description": "Invalid signature or payload",
                         "schema": {
-                            "$ref": "#/definitions/dto.APIResponse"
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     },
-                    "500": {
-                        "description": "Failed to reset password",
+                    "503": {
+                        "description": "Payment gateway not configured",
                         "schema": {
-                            "$ref": "#/definitions/dto.APIResponse"
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     }
                 }
@@ -415,20 +1413,161 @@ const docTemplate = `{
                 }
             }
         },
-        "dto.CategroyRes": {
+        "dto.AddCartItemReq": {
+            "type": "object",
+            "required": [
+                "quantity",
+                "variant_id"
+            ],
+            "properties": {
+                "quantity": {
+                    "type": "integer"
+                },
+                "selected_modifiers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/entity.CartModifierSelection"
+                    }
+                },
+                "special_instructions": {
+                    "type": "string"
+                },
+                "variant_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "dto.CartItemRes": {
+            "type": "object",
+            "properties": {
+                "base_price_cents": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "image_url": {
+                    "type": "string"
+                },
+                "is_orderable": {
+                    "type": "boolean"
+                },
+                "item_code": {
+                    "type": "string"
+                },
+                "modifiers_price_cents": {
+                    "type": "integer"
+                },
+                "options_hash": {
+                    "type": "string"
+                },
+                "product_id": {
+                    "type": "integer"
+                },
+                "product_name": {
+                    "type": "string"
+                },
+                "quantity": {
+                    "type": "integer"
+                },
+                "schedule_key": {
+                    "type": "string"
+                },
+                "selected_modifiers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.CartModifierRes"
+                    }
+                },
+                "special_instructions": {
+                    "type": "string"
+                },
+                "subtotal_cents": {
+                    "type": "integer"
+                },
+                "unavailable_reason": {
+                    "type": "string"
+                },
+                "unit_price_cents": {
+                    "type": "integer"
+                },
+                "variant_id": {
+                    "type": "integer"
+                },
+                "variant_name": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.CartModifierRes": {
+            "type": "object",
+            "properties": {
+                "extra_price_cents": {
+                    "type": "integer"
+                },
+                "group_code": {
+                    "type": "string"
+                },
+                "group_id": {
+                    "type": "integer"
+                },
+                "group_title": {
+                    "type": "string"
+                },
+                "option_id": {
+                    "type": "integer"
+                },
+                "option_name": {
+                    "type": "string"
+                },
+                "translations": {
+                    "$ref": "#/definitions/entity.TranslationsMap"
+                }
+            }
+        },
+        "dto.CartRes": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.CartItemRes"
+                    }
+                },
+                "subtotal_cents": {
+                    "type": "integer"
+                },
+                "total_quantity": {
+                    "type": "integer"
+                }
+            }
+        },
+        "dto.CategoryRes": {
             "type": "object",
             "properties": {
                 "category_id": {
-                    "description": "ID of the CategoryID",
                     "type": "integer"
                 },
                 "description": {
-                    "description": "Description of the CategoryID",
                     "type": "string"
                 },
+                "is_active": {
+                    "type": "boolean"
+                },
                 "name": {
-                    "description": "Name of the CategoryID",
                     "type": "string"
+                },
+                "section_group": {
+                    "type": "string"
+                },
+                "slug": {
+                    "type": "string"
+                },
+                "sort_order": {
+                    "type": "integer"
+                },
+                "translations": {
+                    "$ref": "#/definitions/entity.TranslationsMap"
                 }
             }
         },
@@ -444,47 +1583,49 @@ const docTemplate = `{
         "dto.CreateAddressReq": {
             "type": "object",
             "required": [
-                "address",
                 "name",
                 "phone"
             ],
             "properties": {
                 "address": {
-                    "description": "Full address",
+                    "description": "Required for delivery, optional for pickup",
                     "type": "string",
-                    "maxLength": 50
+                    "maxLength": 255
                 },
                 "name": {
-                    "description": "Name of the person",
+                    "description": "Customer name",
                     "type": "string",
-                    "maxLength": 20
+                    "maxLength": 64
                 },
                 "phone": {
-                    "description": "Phone number",
-                    "type": "string"
+                    "description": "US 10-digit phone number",
+                    "type": "string",
+                    "maxLength": 32
                 }
             }
         },
         "dto.CreateOrderItemReq": {
             "type": "object",
             "required": [
-                "price",
-                "product_id",
-                "quantity"
+                "quantity",
+                "variant_id"
             ],
             "properties": {
-                "price": {
-                    "description": "Price of the product at the time of order",
-                    "type": "number"
-                },
-                "product_id": {
-                    "description": "ID of the Product",
-                    "type": "integer"
-                },
                 "quantity": {
-                    "description": "Quantity of the product in the Order",
                     "type": "integer",
                     "minimum": 1
+                },
+                "selected_modifiers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/entity.CartModifierSelection"
+                    }
+                },
+                "special_instructions": {
+                    "type": "string"
+                },
+                "variant_id": {
+                    "type": "integer"
                 }
             }
         },
@@ -492,22 +1633,124 @@ const docTemplate = `{
             "type": "object",
             "required": [
                 "address",
-                "amount",
                 "order_items"
             ],
             "properties": {
                 "address": {
                     "$ref": "#/definitions/dto.CreateAddressReq"
                 },
-                "amount": {
-                    "description": "Total amount of the order",
-                    "type": "number"
+                "fulfillment_mode": {
+                    "type": "string"
+                },
+                "is_delivery": {
+                    "type": "boolean"
                 },
                 "order_items": {
                     "type": "array",
+                    "minItems": 1,
                     "items": {
                         "$ref": "#/definitions/dto.CreateOrderItemReq"
                     }
+                },
+                "remark": {
+                    "type": "string"
+                },
+                "scheduled_at": {
+                    "type": "string"
+                },
+                "service_type": {
+                    "type": "string"
+                },
+                "tip_cents": {
+                    "type": "integer"
+                }
+            }
+        },
+        "dto.DeleteCartItemReq": {
+            "type": "object",
+            "required": [
+                "item_id"
+            ],
+            "properties": {
+                "item_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "dto.FavoriteItemRes": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "type": "object",
+                    "properties": {
+                        "category_name": {
+                            "type": "string"
+                        },
+                        "id": {
+                            "type": "integer"
+                        }
+                    }
+                },
+                "category_id": {
+                    "type": "integer"
+                },
+                "default_variant_id": {
+                    "type": "integer"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "favorite_id": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "img_path": {
+                    "type": "string"
+                },
+                "item_code": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "price_cents": {
+                    "type": "integer"
+                },
+                "product_id": {
+                    "type": "integer"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "translations": {
+                    "$ref": "#/definitions/entity.TranslationsMap"
+                }
+            }
+        },
+        "dto.FavoriteListRes": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.FavoriteItemRes"
+                    }
+                },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "dto.FavoriteReq": {
+            "type": "object",
+            "required": [
+                "product_id"
+            ],
+            "properties": {
+                "product_id": {
+                    "type": "integer"
                 }
             }
         },
@@ -532,36 +1775,384 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.LoginUserRes": {
+            "type": "object",
+            "properties": {
+                "email": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "is_guest": {
+                    "type": "boolean"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.ModifierGroupRes": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "max_select": {
+                    "type": "integer"
+                },
+                "min_select": {
+                    "type": "integer"
+                },
+                "options": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.ModifierOptionRes"
+                    }
+                },
+                "selection_type": {
+                    "type": "string"
+                },
+                "sort_order": {
+                    "type": "integer"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "translations": {
+                    "$ref": "#/definitions/entity.TranslationsMap"
+                }
+            }
+        },
+        "dto.ModifierOptionRes": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "extra_price_cents": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "is_available": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "sort_order": {
+                    "type": "integer"
+                },
+                "translations": {
+                    "$ref": "#/definitions/entity.TranslationsMap"
+                }
+            }
+        },
+        "dto.OrderAddressRes": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "phone": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.OrderItemRes": {
+            "type": "object",
+            "properties": {
+                "base_price_cents": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "item_code": {
+                    "type": "string"
+                },
+                "modifiers_price_cents": {
+                    "type": "integer"
+                },
+                "product_id": {
+                    "type": "integer"
+                },
+                "product_name": {
+                    "type": "string"
+                },
+                "quantity": {
+                    "type": "integer"
+                },
+                "selected_modifiers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/entity.OrderModifierSnapshot"
+                    }
+                },
+                "special_instructions": {
+                    "type": "string"
+                },
+                "stock_deducted_qty": {
+                    "type": "integer"
+                },
+                "subtotal_cents": {
+                    "type": "integer"
+                },
+                "translations_snapshot": {
+                    "$ref": "#/definitions/entity.TranslationsMap"
+                },
+                "unit_price_cents": {
+                    "type": "integer"
+                },
+                "variant_id": {
+                    "type": "integer"
+                },
+                "variant_name": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.OrderQuoteReq": {
+            "type": "object",
+            "required": [
+                "order_items"
+            ],
+            "properties": {
+                "fulfillment_mode": {
+                    "type": "string"
+                },
+                "is_delivery": {
+                    "type": "boolean"
+                },
+                "order_items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/definitions/dto.CreateOrderItemReq"
+                    }
+                },
+                "scheduled_at": {
+                    "type": "string"
+                },
+                "service_type": {
+                    "type": "string"
+                },
+                "tip_cents": {
+                    "type": "integer"
+                }
+            }
+        },
+        "dto.OrderQuoteRes": {
+            "type": "object",
+            "properties": {
+                "amount_to_delivery_minimum_cents": {
+                    "type": "integer"
+                },
+                "delivery_fee_cents": {
+                    "type": "integer"
+                },
+                "fulfillment_mode": {
+                    "type": "string"
+                },
+                "is_delivery": {
+                    "type": "boolean"
+                },
+                "meets_delivery_minimum": {
+                    "type": "boolean"
+                },
+                "min_delivery_subtotal_cents": {
+                    "type": "integer"
+                },
+                "scheduled_at": {
+                    "type": "string"
+                },
+                "service_type": {
+                    "type": "string"
+                },
+                "subtotal_cents": {
+                    "type": "integer"
+                },
+                "tax_cents": {
+                    "type": "integer"
+                },
+                "tip_cents": {
+                    "type": "integer"
+                },
+                "total_cents": {
+                    "type": "integer"
+                }
+            }
+        },
+        "dto.OrderRes": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "$ref": "#/definitions/dto.OrderAddressRes"
+                },
+                "buyer_id": {
+                    "type": "integer"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "delivery_fee_cents": {
+                    "type": "integer"
+                },
+                "fulfillment_mode": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "is_delivery": {
+                    "type": "boolean"
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.OrderItemRes"
+                    }
+                },
+                "order_number": {
+                    "type": "string"
+                },
+                "remark": {
+                    "type": "string"
+                },
+                "scheduled_at": {
+                    "type": "string"
+                },
+                "service_type": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "integer"
+                },
+                "subtotal_cents": {
+                    "type": "integer"
+                },
+                "tax_cents": {
+                    "type": "integer"
+                },
+                "tip_cents": {
+                    "type": "integer"
+                },
+                "total_cents": {
+                    "type": "integer"
+                }
+            }
+        },
         "dto.ProductRes": {
             "type": "object",
             "properties": {
+                "badge": {
+                    "type": "string"
+                },
+                "default_price_cents": {
+                    "type": "integer"
+                },
+                "is_available": {
+                    "type": "boolean"
+                },
+                "is_featured": {
+                    "type": "boolean"
+                },
+                "is_spicy": {
+                    "type": "boolean"
+                },
+                "is_upsell": {
+                    "type": "boolean"
+                },
+                "item_code": {
+                    "type": "string"
+                },
                 "product_category_id": {
-                    "description": "Category ID of the ProductID",
                     "type": "integer"
                 },
                 "product_category_name": {
-                    "description": "Category Name of the ProductID",
                     "type": "string"
                 },
                 "product_desc": {
-                    "description": "Description of the ProductID",
                     "type": "string"
                 },
                 "product_id": {
-                    "description": "ID of the ProductID",
                     "type": "integer"
                 },
                 "product_image": {
-                    "description": "Image URL of the ProductID",
                     "type": "string"
                 },
                 "product_name": {
-                    "description": "Name of the ProductID",
                     "type": "string"
                 },
-                "product_price": {
-                    "description": "Price of the ProductID",
-                    "type": "number"
+                "sort_order": {
+                    "type": "integer"
+                },
+                "translations": {
+                    "$ref": "#/definitions/entity.TranslationsMap"
+                },
+                "variants": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.ProductVariantRes"
+                    }
+                }
+            }
+        },
+        "dto.ProductVariantRes": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "is_available": {
+                    "type": "boolean"
+                },
+                "is_default": {
+                    "type": "boolean"
+                },
+                "is_orderable": {
+                    "type": "boolean"
+                },
+                "modifier_groups": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.ModifierGroupRes"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "price_cents": {
+                    "type": "integer"
+                },
+                "schedule_key": {
+                    "type": "string"
+                },
+                "sku_code": {
+                    "type": "string"
+                },
+                "sort_order": {
+                    "type": "integer"
+                },
+                "stock": {
+                    "type": "integer"
+                },
+                "translations": {
+                    "$ref": "#/definitions/entity.TranslationsMap"
+                },
+                "unavailable_reason": {
+                    "type": "string"
                 }
             }
         },
@@ -616,6 +2207,222 @@ const docTemplate = `{
                     "type": "string",
                     "maxLength": 20,
                     "minLength": 3
+                }
+            }
+        },
+        "dto.UpdateCartItemReq": {
+            "type": "object",
+            "required": [
+                "item_id",
+                "quantity"
+            ],
+            "properties": {
+                "item_id": {
+                    "type": "integer"
+                },
+                "quantity": {
+                    "type": "integer"
+                }
+            }
+        },
+        "dto.UpgradeGuestReq": {
+            "type": "object",
+            "required": [
+                "email",
+                "password",
+                "username"
+            ],
+            "properties": {
+                "email": {
+                    "type": "string"
+                },
+                "password": {
+                    "type": "string",
+                    "maxLength": 20,
+                    "minLength": 6
+                },
+                "username": {
+                    "type": "string",
+                    "maxLength": 20,
+                    "minLength": 3
+                }
+            }
+        },
+        "entity.CartModifierSelection": {
+            "type": "object",
+            "properties": {
+                "group_id": {
+                    "type": "integer"
+                },
+                "option_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "entity.LocaleText": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "entity.OrderModifierSnapshot": {
+            "type": "object",
+            "properties": {
+                "extra_price_cents": {
+                    "type": "integer"
+                },
+                "group_code": {
+                    "type": "string"
+                },
+                "group_id": {
+                    "type": "integer"
+                },
+                "group_title": {
+                    "type": "string"
+                },
+                "option_id": {
+                    "type": "integer"
+                },
+                "option_name": {
+                    "type": "string"
+                },
+                "translations": {
+                    "$ref": "#/definitions/entity.TranslationsMap"
+                }
+            }
+        },
+        "entity.TranslationsMap": {
+            "type": "object",
+            "additionalProperties": {
+                "$ref": "#/definitions/entity.LocaleText"
+            }
+        },
+        "service.CreatePaymentResult": {
+            "type": "object",
+            "properties": {
+                "client_secret": {
+                    "type": "string"
+                },
+                "order_id": {
+                    "type": "integer"
+                },
+                "order_number": {
+                    "type": "string"
+                },
+                "total_cents": {
+                    "type": "integer"
+                }
+            }
+        },
+        "service.LunchWindowRes": {
+            "type": "object",
+            "properties": {
+                "days": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "end": {
+                    "type": "string"
+                },
+                "is_active_now": {
+                    "type": "boolean"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "start": {
+                    "type": "string"
+                },
+                "timezone": {
+                    "type": "string"
+                }
+            }
+        },
+        "service.MinutesRange": {
+            "type": "object",
+            "properties": {
+                "max": {
+                    "type": "integer"
+                },
+                "min": {
+                    "type": "integer"
+                }
+            }
+        },
+        "service.StoreHourRuleRes": {
+            "type": "object",
+            "properties": {
+                "days": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "end": {
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "start": {
+                    "type": "string"
+                }
+            }
+        },
+        "service.StoreInfo": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "delivery_eta_minutes": {
+                    "$ref": "#/definitions/service.MinutesRange"
+                },
+                "delivery_fee_cents": {
+                    "type": "integer"
+                },
+                "hours": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/service.StoreHourRuleRes"
+                    }
+                },
+                "is_open": {
+                    "type": "boolean"
+                },
+                "lunch_window": {
+                    "$ref": "#/definitions/service.LunchWindowRes"
+                },
+                "min_delivery_subtotal_cents": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "phone": {
+                    "type": "string"
+                },
+                "pickup_prep_minutes": {
+                    "$ref": "#/definitions/service.MinutesRange"
+                },
+                "server_time": {
+                    "type": "string"
+                },
+                "tax_rate": {
+                    "type": "number"
+                },
+                "timezone": {
+                    "type": "string"
                 }
             }
         }

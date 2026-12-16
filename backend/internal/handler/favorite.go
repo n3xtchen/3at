@@ -17,6 +17,13 @@ func NewFavoriteHandler(favoriteService service.FavoriteService) *FavoriteHandle
 	return &FavoriteHandler{FavoriteService: favoriteService}
 }
 
+// List returns the current authenticated user's favorites.
+// @Summary List favorites
+// @Tags favorites
+// @Produce json
+// @Success 200 {object} dto.FavoriteListRes "Favorite list"
+// @Failure 401 {object} map[string]string "Unauthorized"
+// @Router /favorites/list [get]
 func (handler *FavoriteHandler) List(c *gin.Context) {
 	favorites, err := handler.FavoriteService.List(c.GetInt("userID"))
 	if err != nil {
@@ -26,6 +33,16 @@ func (handler *FavoriteHandler) List(c *gin.Context) {
 	c.JSON(http.StatusOK, dto.ToFavoriteListRes(favorites))
 }
 
+// Add adds a product to the current user's favorites (idempotent).
+// @Summary Add favorite
+// @Tags favorites
+// @Accept json
+// @Produce json
+// @Param request body dto.FavoriteReq true "Favorite request"
+// @Success 201 {object} dto.FavoriteItemRes "Added favorite"
+// @Failure 400 {object} map[string]string "Invalid request parameters"
+// @Failure 401 {object} map[string]string "Unauthorized"
+// @Router /favorites/create [post]
 func (handler *FavoriteHandler) Add(c *gin.Context) {
 	var request dto.FavoriteReq
 	if err := c.ShouldBindJSON(&request); err != nil {
@@ -41,6 +58,16 @@ func (handler *FavoriteHandler) Add(c *gin.Context) {
 	c.JSON(http.StatusCreated, dto.ToFavoriteItemRes(favorite))
 }
 
+// Delete removes a product from the current user's favorites.
+// @Summary Remove favorite
+// @Tags favorites
+// @Accept json
+// @Produce json
+// @Param request body dto.FavoriteReq true "Favorite request"
+// @Success 200 {object} map[string]string "Favorite deleted"
+// @Failure 400 {object} map[string]string "Invalid request parameters"
+// @Failure 401 {object} map[string]string "Unauthorized"
+// @Router /favorites/delete [post]
 func (handler *FavoriteHandler) Delete(c *gin.Context) {
 	var request dto.FavoriteReq
 	if err := c.ShouldBindJSON(&request); err != nil {

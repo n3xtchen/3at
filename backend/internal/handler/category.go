@@ -16,6 +16,16 @@ func NewCategoryHandler(categoryService service.CategoryService) *CategoryHandle
 	}
 }
 
+// GetCategoryByID returns a single category by ID.
+// @Summary Get category by ID
+// @Tags categories
+// @Produce json
+// @Param id path int true "Category ID"
+// @Param lang query string false "Language code (e.g. zh)"
+// @Success 200 {object} dto.CategoryRes "Category"
+// @Failure 400 {object} map[string]string "Invalid request parameters"
+// @Failure 404 {object} map[string]interface{} "Category not found"
+// @Router /categories/{id} [get]
 func (h *CategoryHandler) GetCategoryByID(c *gin.Context) {
 	cateReq := &dto.CategoryReq{}
 	if err := c.ShouldBindUri(&cateReq); err != nil {
@@ -33,6 +43,15 @@ func (h *CategoryHandler) GetCategoryByID(c *gin.Context) {
 	c.JSON(200, dto.ToCategoryRes(category, lang))
 }
 
+// GetAllCategories returns all active categories.
+// @Summary List categories
+// @Tags categories
+// @Produce json
+// @Param lang query string false "Language code (e.g. zh)"
+// @Success 200 {array} dto.CategoryRes "Category list"
+// @Failure 500 {object} map[string]string "Failed to retrieve categories"
+// @Router /categories [get]
+// @Router /category/list [get]
 func (h *CategoryHandler) GetAllCategories(c *gin.Context) {
 	categories, err := h.CategoryService.GetAllCategories()
 	if err != nil {

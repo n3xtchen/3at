@@ -19,6 +19,16 @@ func NewProductHandler(productService service.ProductService) *ProductHandler {
 	}
 }
 
+// GetProductByID returns a single product with variants and modifier groups.
+// @Summary Get product by ID
+// @Tags products
+// @Produce json
+// @Param id path int true "Product ID"
+// @Param lang query string false "Language code (e.g. zh)"
+// @Success 200 {object} dto.ProductRes "Product"
+// @Failure 400 {object} map[string]string "Invalid request parameters"
+// @Failure 404 {object} map[string]string "Product not found"
+// @Router /products/{id} [get]
 func (h *ProductHandler) GetProductByID(c *gin.Context) {
 	productReq := &dto.ProductReq{}
 	if err := c.ShouldBindUri(&productReq); err != nil {
@@ -36,6 +46,17 @@ func (h *ProductHandler) GetProductByID(c *gin.Context) {
 	c.JSON(200, dto.ToProductRes(product, lang))
 }
 
+// GetAllProducts returns all products or filters by category_id.
+// @Summary List products
+// @Tags products
+// @Produce json
+// @Param category_id query int false "Filter by category ID"
+// @Param lang query string false "Language code (e.g. zh)"
+// @Success 200 {array} dto.ProductRes "Product list"
+// @Failure 400 {object} map[string]string "Invalid category_id"
+// @Failure 500 {object} map[string]string "Failed to retrieve products"
+// @Router /products [get]
+// @Router /product/list [get]
 func (h *ProductHandler) GetAllProducts(c *gin.Context) {
 	lang := c.Query("lang")
 	var (

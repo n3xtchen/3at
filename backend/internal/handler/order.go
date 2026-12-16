@@ -23,18 +23,14 @@ func NewOrderHandler(orderService service.OrderService) *OrderHandler {
 	}
 }
 
-// CreateOrder handles the creation creationof a new order.
-// @Summary Create a new order
-// @Schemes http https
-// @Description
+// List returns orders belonging to the current session user.
+// @Summary List current user's orders
 // @Tags orders
-// @Accept json
 // @Produce json
-// @Param order body dto.CreateOrderReq true "Order details"
-// @Success 201 {object} dto.APIResponse "Order created successfully"
-// @Failure 400 {object} dto.APIResponse "Invalid request parameters"
-// @Failure 500 {object} dto.APIResponse "Inyernal server error"
-// @Router /orders [post]
+// @Success 200 {array} dto.OrderRes "Order list"
+// @Failure 401 {object} map[string]string "Unauthorized"
+// @Failure 500 {object} dto.APIResponse "Failed to retrieve orders"
+// @Router /orders [get]
 func (order *OrderHandler) List(c *gin.Context) {
 	userID, ok := currentOrderUserID(c)
 	if !ok {
@@ -53,6 +49,16 @@ func (order *OrderHandler) List(c *gin.Context) {
 	c.JSON(http.StatusOK, response)
 }
 
+// Detail returns a single order belonging to the current session user.
+// @Summary Get order details
+// @Tags orders
+// @Produce json
+// @Param id path int true "Order ID"
+// @Success 200 {object} dto.OrderRes "Order details"
+// @Failure 400 {object} map[string]string "Invalid order ID"
+// @Failure 401 {object} map[string]string "Unauthorized"
+// @Failure 404 {object} map[string]string "Order not found"
+// @Router /orders/{id} [get]
 func (order *OrderHandler) Detail(c *gin.Context) {
 	userID, ok := currentOrderUserID(c)
 	if !ok {
@@ -92,6 +98,17 @@ func currentOrderUserID(c *gin.Context) (int, bool) {
 }
 
 // Save handles the creation of a new order.
+// @Summary Create a new order
+// @Description Create an order with server-side price, schedule, modifier, and stock validation
+// @Tags orders
+// @Accept json
+// @Produce json
+// @Param order body dto.CreateOrderReq true "Order details"
+// @Success 201 {object} dto.APIResponse "Order created successfully"
+// @Failure 400 {object} dto.APIResponse "Invalid request parameters"
+// @Failure 401 {object} map[string]string "Unauthorized"
+// @Failure 500 {object} map[string]string "Internal server error"
+// @Router /orders [post]
 func (order *OrderHandler) Save(c *gin.Context) {
 
 	// validate it, and then call the OrderDao to create the order.
@@ -128,6 +145,15 @@ func (order *OrderHandler) Save(c *gin.Context) {
 }
 
 // Quote calculates unified order totals (subtotal, tax, delivery fee, tip, delivery minimum).
+// @Summary Quote order totals
+// @Description Calculate server-side subtotal, tax, delivery fee, tip, and delivery minimum check
+// @Tags orders
+// @Accept json
+// @Produce json
+// @Param request body dto.OrderQuoteReq true "Order quote request"
+// @Success 200 {object} dto.OrderQuoteRes "Order quote"
+// @Failure 400 {object} map[string]string "Invalid request parameters"
+// @Router /orders/quote [post]
 func (order *OrderHandler) Quote(c *gin.Context) {
 	var req dto.OrderQuoteReq
 	if err := c.ShouldBindJSON(&req); err != nil {
