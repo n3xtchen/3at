@@ -274,3 +274,16 @@ func TestSetupRouterRejectsInvalidTrustedProxies(t *testing.T) {
 		)
 	})
 }
+
+func TestHealthzRoute(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	r := newTestRouter(t, "production", 604800, "127.0.0.1")
+	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected status 200 for /healthz, got %d", rec.Code)
+	}
+}

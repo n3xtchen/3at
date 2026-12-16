@@ -1,4 +1,10 @@
-.react-router
-build
+.git
+.github
+.DS_Store
+.env
+.env.*
+data
 node_modules
-README.md
+build
+dist
+*.log

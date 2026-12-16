@@ -2,6 +2,7 @@ package router
 
 import (
 	"fmt"
+	"net/http"
 	"os"
 	"strings"
 
@@ -72,6 +73,10 @@ func SetupRouterWithOptions(opts RouterOptions, middlewares []gin.HandlerFunc, u
 	// session
 	// router.Use(sessions.Sessions("session", store))
 	router.Use(middlewares...)
+
+	router.GET("/healthz", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"status": "ok"})
+	})
 
 	{
 		v1 := router.Group("api/v1")

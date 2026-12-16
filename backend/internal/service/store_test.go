@@ -31,10 +31,10 @@ func TestStoreServiceAllowsZeroTaxAndZeroMinDeliveryAndCustomETAs(t *testing.T) 
 	}
 
 	svc := NewStoreService(repo, StoreConfig{
-		Name:                     "Happy Good Friends",
-		ShortName:                "HGF",
-		Address:                  "456 Broad St, Newark, NJ 07102",
-		Phone:                    "(973) 555-0100",
+		Name:                     "Golden Lotus Kitchen",
+		ShortName:                "GLK",
+		Address:                  "88 Oak Ave, Jersey City, NJ 07302",
+		Phone:                    "(201) 555-0142",
 		Timezone:                 "America/New_York",
 		PickupPrepMinMinutes:     10,
 		PickupPrepMaxMinutes:     15,
@@ -52,7 +52,7 @@ func TestStoreServiceAllowsZeroTaxAndZeroMinDeliveryAndCustomETAs(t *testing.T) 
 	if err != nil {
 		t.Fatalf("GetStoreInfo failed: %v", err)
 	}
-	if info.Name != "Happy Good Friends" || info.ShortName != "HGF" {
+	if info.Name != "Golden Lotus Kitchen" || info.ShortName != "GLK" {
 		t.Fatalf("unexpected store name/short_name: %+v", info)
 	}
 	if info.MinDeliverySubtotalCents != 0 || info.TaxRate != 0 || info.DeliveryFeeCents != 0 {
@@ -73,9 +73,9 @@ func TestStoreServiceAllowsZeroTaxAndZeroMinDeliveryAndCustomETAs(t *testing.T) 
 func TestStoreServiceProductionMissingScheduleReturnsClosed(t *testing.T) {
 	repo := &stubStoreProductRepo{schedules: map[string]e.StoreSchedule{}}
 	svc := NewStoreService(repo, StoreConfig{
-		Name:    "Happy Good Friends",
-		Address: "456 Broad St, Newark, NJ 07102",
-		Phone:   "(973) 555-0100",
+		Name:    "Golden Lotus Kitchen",
+		Address: "88 Oak Ave, Jersey City, NJ 07302",
+		Phone:   "(201) 555-0142",
 		Env:     "production",
 	}).(*StoreServiceImp)
 	svc.NowFunc = func() time.Time {

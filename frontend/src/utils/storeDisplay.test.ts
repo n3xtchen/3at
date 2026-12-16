@@ -4,15 +4,15 @@ import { getStoreCityState, getStoreInitials, getTimezoneShortLabel } from './st
 describe('storeDisplay', () => {
   it('derives initials from short_name or up to 3 words of store name', () => {
     expect(getStoreInitials(null)).toBe('');
-    expect(getStoreInitials({ name: 'Happy Good Friends Chinese Restaurant' })).toBe('HGF');
-    expect(getStoreInitials({ name: 'Happy Good Friends', short_name: 'GF' })).toBe('GF');
+    expect(getStoreInitials({ name: 'Golden Lotus Kitchen Restaurant' })).toBe('GLK');
+    expect(getStoreInitials({ name: 'Golden Lotus Kitchen', short_name: 'LK' })).toBe('LK');
     expect(getStoreInitials({ name: 'Bistro' })).toBe('B');
   });
 
   it('extracts City, ST from US street addresses without hardcoded fallback', () => {
-    expect(getStoreCityState('456 Broad St, Newark, NJ 07102')).toBe('Newark, NJ');
+    expect(getStoreCityState('456 Broad St, Boston, MA 02110')).toBe('Boston, MA');
     expect(getStoreCityState('789 Oak Ave, Jersey City, NJ')).toBe('Jersey City, NJ');
-    expect(getStoreCityState('Newark, NJ 07102')).toBe('Newark, NJ');
+    expect(getStoreCityState('Boston, MA 02110')).toBe('Boston, MA');
     expect(getStoreCityState('')).toBe('');
     expect(getStoreCityState('Invalid single line address')).toBe('');
   });

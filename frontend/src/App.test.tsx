@@ -11,9 +11,9 @@ vi.mock('axios', () => {
       if (url === '/store/info') {
         return Promise.resolve({
           data: {
-            name: 'Happy Good Friends',
-            address: '456 Broad St, Newark, NJ 07102',
-            phone: '(973) 555-0100',
+            name: 'Golden Lotus Kitchen',
+            address: '88 Oak Ave, Jersey City, NJ 07302',
+            phone: '(201) 555-0142',
             timezone: 'America/New_York',
             is_open: true,
             server_time: '2026-04-15T16:00:00Z',
@@ -53,9 +53,9 @@ describe('App', () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getAllByText('Happy Good Friends').length).toBeGreaterThan(0);
-      expect(screen.getAllByText('HGF').length).toBeGreaterThan(0);
-      expect(document.title).toBe('Happy Good Friends — Direct Online Ordering');
+      expect(screen.getAllByText('Golden Lotus Kitchen').length).toBeGreaterThan(0);
+      expect(screen.getAllByText('GLK').length).toBeGreaterThan(0);
+      expect(document.title).toBe('Golden Lotus Kitchen — Direct Online Ordering');
       expect(screen.queryByText('3AT Bistro')).not.toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Menu' })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Login' })).toBeInTheDocument();
