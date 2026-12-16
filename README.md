@@ -1,6 +1,6 @@
 # 3at
 
-基于 React、TypeScript、Vite、Bootstrap 和 Gin 的 FreshCart 全栈电商项目。前端位于 [`frontend/`](frontend/)，后端位于 [`backend/`](backend/)，项目文档位于 [`docs/`](docs/)。商品、用户、购物车和收藏夹状态由前端 Context 管理，页面通过 React Router 的 hash 路由组织。
+基于 React、TypeScript、Vite、Tailwind CSS 和 Gin 的 3at 全栈在线点餐与履约项目（默认演示门店：3AT Bistro）。前端位于 [`frontend/`](frontend/)，后端位于 [`backend/`](backend/)，项目文档位于 [`docs/`](docs/)。商品、用户、购物车和收藏夹状态由前端 Context 管理，页面通过 React Router 的 hash 路由组织。
 
 ## 快速开始
 

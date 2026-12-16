@@ -17,7 +17,7 @@ type Config struct {
 	TaxRate                  float64 `env:"TAX_RATE" envDefault:"0.06625"`
 	DeliveryFeeCents         int64   `env:"DELIVERY_FEE_CENTS" envDefault:"300"`
 	MinDeliverySubtotalCents int64   `env:"MIN_DELIVERY_SUBTOTAL_CENTS" envDefault:"1500"`
-	StoreName                string  `env:"STORE_NAME" envDefault:"3AT Kitchen"`
+	StoreName                string  `env:"STORE_NAME" envDefault:"3AT Bistro"`
 	StoreAddress             string  `env:"STORE_ADDRESS" envDefault:"123 Main St, New York, NY 10001"`
 	StorePhone               string  `env:"STORE_PHONE" envDefault:"(212) 555-0199"`
 	StoreTimezone            string  `env:"STORE_TIMEZONE" envDefault:"America/New_York"`

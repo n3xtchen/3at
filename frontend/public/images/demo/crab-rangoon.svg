@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Crab Rangoon (6)">
+  <defs>
+    <linearGradient id="bg-crab-rangoon" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fffbeb"/>
+      <stop offset="100%" stop-color="#fde68a"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="400" rx="24" fill="url(#bg-crab-rangoon)"/>
+  <circle cx="200" cy="188" r="98" fill="#ffffff" stroke="#f59e0b" stroke-width="5"/><polygon points="168,144 194,188 142,188" fill="#fbbf24" stroke="#d97706" stroke-width="4"/><polygon points="228,148 254,192 202,192" fill="#fcd34d" stroke="#d97706" stroke-width="4"/><polygon points="198,184 224,228 172,228" fill="#f59e0b" stroke="#d97706" stroke-width="4"/>
+  <text x="200" y="356" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="600" fill="#92400e">Crab Rangoon (6)</text>
+</svg>

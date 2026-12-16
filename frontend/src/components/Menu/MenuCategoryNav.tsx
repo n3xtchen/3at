@@ -20,7 +20,7 @@ export function DesktopSidebar({
   onSearchChange,
   onSelectCategory,
 }: DesktopSidebarProps) {
-  const storeName = storeInfo?.name || '3AT Kitchen';
+  const storeName = storeInfo?.name || '3AT Bistro';
   const storeAddress = storeInfo?.address || '123 Main St, New York, NY 10001';
   const lunchShort = formatLunchWindowShort(storeInfo);
 

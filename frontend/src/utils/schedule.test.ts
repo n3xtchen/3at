@@ -7,7 +7,7 @@ import {
 } from './schedule';
 
 const STORE_INFO_TUE_CLOSED: StoreInfoDto = {
-  name: '3AT Kitchen',
+  name: '3AT Bistro',
   address: '123 Main St, New York, NY 10001',
   phone: '(212) 555-0199',
   timezone: 'America/New_York',

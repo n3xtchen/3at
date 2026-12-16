@@ -22,11 +22,11 @@ vi.mock('axios', () => {
 });
 
 describe('App', () => {
-  it('renders 3AT Kitchen brand, Menu, Login, and Register links', async () => {
+  it('renders 3AT Bistro brand, Menu, Login, and Register links', async () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getAllByText('3AT Kitchen').length).toBeGreaterThan(0);
+      expect(screen.getAllByText('3AT Bistro').length).toBeGreaterThan(0);
       expect(screen.getByRole('link', { name: 'Menu' })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Login' })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Register' })).toBeInTheDocument();

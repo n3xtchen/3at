@@ -44,7 +44,7 @@ export default function Login({
     <div className="mx-auto my-8 max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
       <div className="mb-6 text-center">
         <h2 className="text-2xl font-bold text-slate-900">Login Now :</h2>
-        <p className="mt-1 text-sm text-slate-500">Welcome back to FreshCart</p>
+        <p className="mt-1 text-sm text-slate-500">Welcome back to 3AT Bistro</p>
       </div>
 
       {errorMsg && (

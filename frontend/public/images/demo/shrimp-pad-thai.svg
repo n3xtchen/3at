@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Shrimp Pad Thai">
+  <defs>
+    <linearGradient id="bg-shrimp-pad-thai" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff7ed"/>
+      <stop offset="100%" stop-color="#fecaca"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="400" rx="24" fill="url(#bg-shrimp-pad-thai)"/>
+  <circle cx="200" cy="188" r="102" fill="#ffffff" stroke="#f97316" stroke-width="5"/><path d="M140 194q30-28 60 0t60 0" fill="none" stroke="#fb923c" stroke-width="10" stroke-linecap="round"/><path d="M150 176q25-22 50 0t50 0" fill="none" stroke="#fdba74" stroke-width="10" stroke-linecap="round"/><circle cx="182" cy="166" r="12" fill="#ef4444"/><circle cx="224" cy="206" r="12" fill="#ef4444"/><polygon points="222,158 242,174 218,178" fill="#84cc16"/>
+  <text x="200" y="356" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="600" fill="#9a3412">Shrimp Pad Thai</text>
+</svg>

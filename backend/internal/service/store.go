@@ -69,7 +69,7 @@ type StoreServiceImp struct {
 
 func NewStoreService(productRepo repo.ProductRepository, cfg StoreConfig) StoreService {
 	if cfg.Name == "" {
-		cfg.Name = "3AT Kitchen"
+		cfg.Name = "3AT Bistro"
 	}
 	if cfg.Address == "" {
 		cfg.Address = "123 Main St, New York, NY 10001"

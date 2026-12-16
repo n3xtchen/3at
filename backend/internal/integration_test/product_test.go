@@ -21,8 +21,8 @@ func TestProductIntegration(t *testing.T) {
 	if err := json.Unmarshal(respGet.Body.Bytes(), &products); err != nil {
 		t.Fatalf("failed to decode products: %v", err)
 	}
-	if len(products) != 6 {
-		t.Fatalf("expected 6 seeded products, got %d", len(products))
+	if len(products) != 18 {
+		t.Fatalf("expected 18 seeded products, got %d", len(products))
 	}
 
 	// Test Get Product by ID with ?lang=zh (Product 4: L17 General Tso's Chicken)
@@ -36,7 +36,7 @@ func TestProductIntegration(t *testing.T) {
 	if err := json.Unmarshal(respGetByID.Body.Bytes(), &p); err != nil {
 		t.Fatalf("failed to decode product: %v", err)
 	}
-	if p.ItemCode != "L17" || p.ProductName != "左宗雞" || p.DefaultPriceCents != 1150 || len(p.Variants) != 2 {
+	if p.ItemCode != "L17" || p.ProductName != "左宗鸡" || p.DefaultPriceCents != 1150 || len(p.Variants) != 2 {
 		t.Fatalf("unexpected localized product response: %+v", p)
 	}
 }

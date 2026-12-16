@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Pork Dumplings (8)">
+  <defs>
+    <linearGradient id="bg-pork-dumplings" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fefce8"/>
+      <stop offset="100%" stop-color="#fef08a"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="400" rx="24" fill="url(#bg-pork-dumplings)"/>
+  <circle cx="200" cy="186" r="98" fill="#ffffff" stroke="#eab308" stroke-width="5"/><path d="M134 184c0-28 24-44 46-44s46 16 46 44c0 12-10 18-46 18s-46-6-46-18z" fill="#fde047" stroke="#ca8a04" stroke-width="4"/><path d="M174 214c0-26 22-40 44-40s44 14 44 40c0 12-10 18-44 18s-44-6-44-18z" fill="#fef08a" stroke="#ca8a04" stroke-width="4"/><circle cx="200" cy="186" r="16" fill="#dc2626" fill-opacity="0.85"/>
+  <text x="200" y="356" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="600" fill="#854d0e">Pork Dumplings (8)</text>
+</svg>

@@ -59,7 +59,7 @@ export default function StoreHeroHeader({
   onChangeFulfillment,
   onChangeScheduledAt,
 }: StoreHeroHeaderProps) {
-  const storeName = storeInfo?.name || '3AT Kitchen';
+  const storeName = storeInfo?.name || '3AT Bistro';
   const storeAddress = storeInfo?.address || '123 Main St, New York, NY 10001';
   const storePhone = storeInfo?.phone || '(212) 555-0199';
   const telHref = `tel:${storePhone.replace(/\D/g, '')}`;

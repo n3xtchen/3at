@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Curry Chicken w. Onion">
+  <defs>
+    <linearGradient id="bg-curry-chicken" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff7ed"/>
+      <stop offset="100%" stop-color="#fed7aa"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="400" rx="24" fill="url(#bg-curry-chicken)"/>
+  <ellipse cx="200" cy="206" rx="106" ry="74" fill="#ffffff" stroke="#ea580c" stroke-width="5"/><ellipse cx="200" cy="198" rx="84" ry="54" fill="#f59e0b"/><circle cx="174" cy="188" r="16" fill="#fef3c7"/><circle cx="222" cy="192" r="18" fill="#fef3c7"/><circle cx="198" cy="216" r="15" fill="#fde68a"/><path d="M158 172q18-16 36 0" fill="none" stroke="#16a34a" stroke-width="6" stroke-linecap="round"/>
+  <text x="200" y="356" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="600" fill="#9a3412">Curry Chicken w. Onion</text>
+</svg>

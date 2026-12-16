@@ -46,7 +46,7 @@ export default function Navbar({ userData, deleteUserData, hash, onOpenCart }: N
             </span>
             <div className="leading-tight">
               <span className="block text-[15px] font-extrabold tracking-tight text-[var(--text-primary)]">
-                3AT Kitchen
+                3AT Bistro
               </span>
               <span className="hidden text-[11px] font-medium text-[var(--text-muted)] sm:block">
                 New York, NY · Pickup &amp; Delivery

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Kung Pao Chicken">
+  <defs>
+    <linearGradient id="bg-kung-pao-chicken" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef2f2"/>
+      <stop offset="100%" stop-color="#fecaca"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="400" rx="24" fill="url(#bg-kung-pao-chicken)"/>
+  <circle cx="200" cy="188" r="102" fill="#ffffff" stroke="#dc2626" stroke-width="5"/><circle cx="176" cy="176" r="18" fill="#b45309"/><circle cx="222" cy="182" r="18" fill="#d97706"/><circle cx="196" cy="212" r="18" fill="#b45309"/><path d="M154 206q22-14 40 0" fill="none" stroke="#dc2626" stroke-width="8" stroke-linecap="round"/><ellipse cx="224" cy="216" rx="10" ry="6" fill="#fde68a"/>
+  <text x="200" y="356" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="600" fill="#991b1b">Kung Pao Chicken</text>
+</svg>

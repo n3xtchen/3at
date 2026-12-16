@@ -9,7 +9,7 @@ export default function Footer() {
           <span className="grid h-7 w-7 place-items-center rounded-lg bg-[var(--brand-primary)] text-[11px] font-extrabold text-white">
             3AT
           </span>
-          <span className="font-semibold text-[var(--text-primary)]">3AT Kitchen</span>
+          <span className="font-semibold text-[var(--text-primary)]">3AT Bistro</span>
           <span>· New York, NY</span>
         </div>
         <div className="flex items-center gap-5 font-medium text-[var(--text-secondary)]">

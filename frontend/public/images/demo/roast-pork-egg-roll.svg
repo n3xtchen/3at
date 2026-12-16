@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Roast Pork Egg Roll">
+  <defs>
+    <linearGradient id="bg-roast-pork-egg-roll" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fffbeb"/>
+      <stop offset="100%" stop-color="#fde68a"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="400" rx="24" fill="url(#bg-roast-pork-egg-roll)"/>
+  <ellipse cx="200" cy="226" rx="108" ry="34" fill="#ffffff" stroke="#d97706" stroke-width="5"/><rect x="118" y="160" width="136" height="44" rx="22" transform="rotate(-14 186 182)" fill="#f59e0b" stroke="#b45309" stroke-width="5"/><rect x="148" y="182" width="136" height="44" rx="22" transform="rotate(8 216 204)" fill="#fbbf24" stroke="#b45309" stroke-width="5"/>
+  <text x="200" y="356" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="600" fill="#92400e">Roast Pork Egg Roll</text>
+</svg>
