@@ -14,7 +14,7 @@ dev-seed:
 	./scripts/dev.sh --seed
 
 stripe-listen:
-	stripe listen --events payment_intent.succeeded,payment_intent.canceled,payment_intent.payment_failed --forward-to http://127.0.0.1:8080/api/v1/webhooks/stripe
+	./scripts/dev.sh --stripe-listen
 
 frontend-install:
 	npm --prefix frontend install
