@@ -14,7 +14,11 @@ func AutoMigrateAndSeed(db *gorm.DB) error {
 	if err := m.AutoMigrate(db); err != nil {
 		return fmt.Errorf("failed to migrate database: %w", err)
 	}
+	return SeedIfEmpty(db)
+}
 
+// SeedIfEmpty inserts initial demo rows into empty catalog, store schedule, and user tables.
+func SeedIfEmpty(db *gorm.DB) error {
 	if err := seedIfEmpty(db, &m.StoreSchedule{}, StoreScheduleSeed, "store schedule"); err != nil {
 		return err
 	}

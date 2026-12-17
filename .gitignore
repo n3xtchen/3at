@@ -8,7 +8,8 @@ node_modules/
 !.env.*.example
 
 # Store-specific catalog & menu data (keep private, never commit)
-data/
+/data/
+/backups/
 .last_release_tag
 
 # Build and framework output

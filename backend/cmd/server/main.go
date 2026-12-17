@@ -10,6 +10,7 @@ import (
 	"github.com/n3xtchen/gin-3at/internal/dao"
 	"github.com/n3xtchen/gin-3at/internal/handler"
 	"github.com/n3xtchen/gin-3at/internal/infrastructure/payment"
+	m "github.com/n3xtchen/gin-3at/internal/model"
 	"github.com/n3xtchen/gin-3at/internal/pkg"
 	"github.com/n3xtchen/gin-3at/internal/router"
 	"github.com/n3xtchen/gin-3at/internal/seed"
@@ -35,7 +36,7 @@ import (
 // @externalDocs.description  OpenAPI
 // @externalDocs.url          https://swagger.io/resources/open-api/
 func main() {
-	seedFlag := flag.Bool("seed", false, "Auto-migrate and seed initial test data when tables are empty")
+	seedFlag := flag.Bool("seed", false, "Seed initial test data when tables are empty (disallowed in production)")
 	flag.Parse()
 
 	appConf := conf.InitConfig()
@@ -50,11 +51,14 @@ func main() {
 	// Initialize Database
 	mysqlConf := appConf.MySQL
 	db := pkg.InitMySQL(mysqlConf.User, mysqlConf.Password, mysqlConf.Host, mysqlConf.Port, mysqlConf.Database)
+	if err := m.AutoMigrate(db); err != nil {
+		log.Fatalf("Failed to migrate database: %v", err)
+	}
 	if *seedFlag || appConf.SeedData {
-		if err := seed.AutoMigrateAndSeed(db); err != nil {
+		if err := seed.SeedIfEmpty(db); err != nil {
 			log.Fatalf("Failed to seed database: %v", err)
 		}
-		log.Println("Test data migration and seeding completed.")
+		log.Println("Test data seeding completed.")
 	}
 	redisConf := appConf.Redis
 	cache := pkg.InitCache(redisConf.Host, redisConf.Port, redisConf.Password, redisConf.Database)

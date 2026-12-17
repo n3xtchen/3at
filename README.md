@@ -36,7 +36,7 @@ go run ./cmd/db
 go run ./cmd/server
 ```
 
-后端默认监听 `http://127.0.0.1:8080`。首次启动或模型变更后先执行 `go run ./cmd/db` 初始化表结构，再执行 `go run ./cmd/server`；如需在启动时自动建表并写入内置 3AT Bistro 演示菜单（表为空时），可使用 `go run ./cmd/server --seed`、设置 `APP_SEED_DATA=true`，或在根目录运行 `make dev-seed` / `make backend-dev-seed`。
+后端默认监听 `http://127.0.0.1:8080`。`go run ./cmd/server` 启动时会默认执行幂等的数据库表结构自动迁移（仅建表与加字段，不写入测试数据）；如需在本地开发环境写入内置 3AT Bistro 演示菜单（表为空时），可使用 `go run ./cmd/server --seed`、设置 `APP_SEED_DATA=true`，或在根目录运行 `make dev-seed` / `make backend-dev-seed`（也可单独运行 `go run ./cmd/db`）。
 
 如需从 Excel 菜单表导入完整商品目录，可运行菜单导入 CLI：
 
@@ -63,6 +63,8 @@ go run ./cmd/importmenu --file /path/to/menu_catalog.xlsx [--image-map images.js
 | `make backend-db` | 执行数据库迁移 |
 | `make backend-test` | 在独立测试库（默认 `MYSQL_TEST_DB=test_unit`）执行后端测试 |
 | `make backend-build` | 编译后端全部包 |
+
+生产部署与运维命令统一收口在独立的 [`deploy/Makefile`](deploy/Makefile)（与根目录本地开发 `Makefile` 隔离），执行 `make -f deploy/Makefile help` 查看全部目标，完整流程与边界说明见 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)。
 
 前端命令（在 `frontend/` 下执行，或使用 `npm --prefix frontend ...`）：
 
@@ -105,9 +107,14 @@ go run ./cmd/importmenu --file /path/to/menu_catalog.xlsx [--image-map images.js
 │   ├── cmd/                  CLI 入口（server / db / importmenu）
 │   ├── docs/                 后端架构图与 Swagger 文档
 │   └── internal/             模型、领域层、DAO、Service、Handler、Importer、Seed、Router
-├── docs/                     项目级接口规范、数据模型设计与整改记录
-├── scripts/                  本地全栈一键启动脚本（dev.sh）
-└── Makefile                  根目录快捷命令
+├── deploy/                   生产部署运维 Makefile 与 Nginx 配置
+│   ├── Makefile              生产发布、配置推送、热重载、回滚与镜像升级入口
+│   └── nginx/                生产 Nginx 站点配置（只读挂载到 web 容器）
+├── docs/                     项目级接口规范、数据模型设计、部署手册与整改记录
+├── scripts/                  本地启动与生产发布/同步/检查/镜像升级/菜单导入脚本
+├── docker-compose.yml        生产 5 容器编排（cloudflared / web / backend / mysql / redis）
+├── .env.prod.example         生产环境变量模板
+└── Makefile                  根目录本地开发快捷命令
 ```
 
 ## 后端与接口说明
@@ -118,4 +125,4 @@ go run ./cmd/importmenu --file /path/to/menu_catalog.xlsx [--image-map images.js
 - 商品目录与履约：支持 SPU/SKU（规格）与修饰项（Modifiers）、门店营业时间与午市时段判定、`[Pickup | Delivery] × [ASAP | Schedule]` 履约模式及服务端统一定价试算（`/api/v1/orders/quote`）。
 - 订单与在线支付：订单金额、税费、配送费、起送价、库存扣减与购物车清理均由后端在数据库事务内按美分整数计算；在线支付已集成到 Go 后端（`/api/v1/payments/create-intent`、`/:id/cancel`、`/:id/sync` 与 `/api/v1/webhooks/stripe`）。
 
-详细的前后端接口与 Context 约定见 [`docs/UI_INTERFACE_SPEC.md`](docs/UI_INTERFACE_SPEC.md)，商品与交易数据模型见 [`docs/PRODUCT_DATA_MODEL_DESIGN.md`](docs/PRODUCT_DATA_MODEL_DESIGN.md)，后端模块说明见 [`backend/README.md`](backend/README.md)。
+详细的前后端接口与 Context 约定见 [`docs/UI_INTERFACE_SPEC.md`](docs/UI_INTERFACE_SPEC.md)，商品与交易数据模型见 [`docs/PRODUCT_DATA_MODEL_DESIGN.md`](docs/PRODUCT_DATA_MODEL_DESIGN.md)，生产部署与运维手册见 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)，后端模块说明见 [`backend/README.md`](backend/README.md)。

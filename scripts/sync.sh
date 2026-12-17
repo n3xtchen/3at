@@ -20,17 +20,19 @@ ssh "${SSH_OPTS[@]}" "${REMOTE}" "mkdir -p '${VPS_DEPLOY_DIR}/data'"
 
 echo "==> [sync] Syncing files to ${REMOTE}:${VPS_DEPLOY_DIR}..."
 rsync -az --delete \
-  -e "ssh -p ${VPS_PORT} -o StrictHostKeyChecking=accept-new" \
+  -e "ssh ${SSH_OPTS[*]}" \
   --exclude '.git' \
   --exclude '.github' \
   --exclude '.DS_Store' \
   --exclude 'node_modules' \
   --exclude 'frontend/build' \
   --exclude 'backend/dist' \
+  --include '.env*.example' \
   --exclude '.env' \
   --exclude '.env.*' \
   --exclude '.last_release_tag' \
-  --exclude 'data/' \
+  --exclude '/data/' \
+  --exclude '/backups/' \
   "${ROOT_DIR}/" "${REMOTE}:${VPS_DEPLOY_DIR}/"
 
 echo "==> [sync] Sync complete."
