@@ -11,6 +11,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="${ENV_FILE:-.env}"
 MENU_FILE="${MENU_FILE:-/data/menu.xlsx}"
 IMAGE_MAP="${IMAGE_MAP:-/data/image_map.json}"
+STRICT="${STRICT:-true}"
 
 cd "${ROOT_DIR}"
 
@@ -27,6 +28,9 @@ docker compose --env-file "${ENV_FILE}" exec -T backend test -f "${MENU_FILE}" |
 }
 
 ARGS=(--file "${MENU_FILE}")
+if [[ "${STRICT}" != "false" ]]; then
+  ARGS+=(--strict)
+fi
 if docker compose --env-file "${ENV_FILE}" exec -T backend test -f "${IMAGE_MAP}"; then
   ARGS+=(--image-map "${IMAGE_MAP}")
 else

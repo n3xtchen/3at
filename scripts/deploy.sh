@@ -86,12 +86,16 @@ if [[ -n "${ROLLBACK_TAG}" ]]; then
   wait_for_backend "rollback ${ROLLBACK_TAG}"
   docker tag "3at-backend:${ROLLBACK_TAG}" "3at-backend:latest"
   docker tag "3at-frontend:${ROLLBACK_TAG}" "3at-frontend:latest"
+  printf '%s\n' "${ROLLBACK_TAG}" > "${ROOT_DIR}/.last_release_tag"
   exit 0
 fi
 
 if [[ -z "${TAG}" ]]; then
   if GIT_SHA="$(git -C "${ROOT_DIR}" rev-parse --short HEAD 2>/dev/null)"; then
     TAG="sha-${GIT_SHA}"
+    if [[ -e "${ROOT_DIR}/.git" && -n "$(git -C "${ROOT_DIR}" status --porcelain 2>/dev/null)" ]]; then
+      TAG="${TAG}-dirty-$(date +%Y%m%d%H%M%S)"
+    fi
   else
     TAG="ts-$(date +%Y%m%d%H%M%S)"
   fi
@@ -143,3 +147,4 @@ prune_old_images() {
 
 prune_old_images "3at-backend" "${KEEP_RELEASES}" "${TAG}"
 prune_old_images "3at-frontend" "${KEEP_RELEASES}" "${TAG}"
+docker image prune -f || true

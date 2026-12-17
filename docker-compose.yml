@@ -27,7 +27,7 @@ services:
       args:
         VITE_STRIPE_PUB_KEY: ${VITE_STRIPE_PUB_KEY:-}
         VITE_GOOGLE_MAPS_API_KEY: ${VITE_GOOGLE_MAPS_API_KEY:-}
-        VITE_STORE_NAME: ${STORE_NAME:-3AT Bistro}
+        VITE_STORE_NAME: ${STORE_NAME:-Online Ordering}
         VITE_IMAGE_BASE_URL: ${VITE_IMAGE_BASE_URL:-}
     restart: unless-stopped
     # No public ports exposed by default; traffic enters via cloudflared -> http://web:8081.
