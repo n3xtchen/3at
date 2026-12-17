@@ -20,6 +20,6 @@ ENV VITE_STRIPE_PUB_KEY=${VITE_STRIPE_PUB_KEY} \
 
 RUN npm run build
 
-FROM nginx:1.27-alpine
+FROM nginx:1.30-alpine
 COPY --from=builder /src/build /usr/share/nginx/html
 EXPOSE 8081

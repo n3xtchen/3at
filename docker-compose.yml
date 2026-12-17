@@ -7,7 +7,7 @@ x-logging: &default-logging
 services:
   cloudflared:
     # Pin cloudflared version for reproducible deployments; upgrade as needed.
-    image: cloudflare/cloudflared:2025.4.0
+    image: cloudflare/cloudflared:2026.12.0
     restart: unless-stopped
     command: tunnel --no-autoupdate run
     environment:

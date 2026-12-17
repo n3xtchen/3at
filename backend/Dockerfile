@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM golang:1.24-alpine AS builder
+FROM golang:1.26-alpine AS builder
 WORKDIR /src
 
 ARG GOPROXY=https://proxy.golang.org,direct
@@ -15,7 +15,7 @@ COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/server ./cmd/server \
  && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/importmenu ./cmd/importmenu
 
-FROM alpine:3.21
+FROM alpine:3.24
 WORKDIR /app
 
 RUN apk add --no-cache ca-certificates tzdata \
