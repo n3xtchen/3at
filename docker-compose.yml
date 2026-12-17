@@ -33,7 +33,7 @@ services:
     # No public ports exposed by default; traffic enters via cloudflared -> http://web:8081.
     # For local smoke tests without Tunnel, temporarily expose "8081:8081".
     volumes:
-      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./deploy/nginx:/etc/nginx/conf.d:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8081/ >/dev/null 2>&1 || exit 1"]
       interval: 15s
